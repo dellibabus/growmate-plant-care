@@ -1,20 +1,36 @@
 import type { PropsWithChildren } from "react";
-import { Platform, View } from "react-native";
+import { Platform, StyleSheet, View, type ViewProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useResolvedTheme } from "@/theme/theme-provider";
 
-export function ScreenFrame({ children }: PropsWithChildren) {
-  const { colors } = useResolvedTheme();
-  const style = { flex: 1, backgroundColor: colors.background };
+type ScreenFrameProps = PropsWithChildren<Pick<ViewProps, "style"> & {
+  safeArea?: boolean;
+  background?: "background" | "surface" | "transparent";
+  passThrough?: boolean;
+}>;
 
-  if (Platform.OS === "web") {
+export function ScreenFrame({ children, style, safeArea = true, background = "background", passThrough }: ScreenFrameProps) {
+  const { colors } = useResolvedTheme();
+  const frameStyle = [
+    styles.frame,
+    passThrough && styles.passThrough,
+    { backgroundColor: background === "transparent" ? background : colors[background] },
+    style,
+  ];
+
+  if (!safeArea || Platform.OS === "web") {
     return (
-      <View className="screen-safe-area" style={style}>
+      <View className={safeArea ? "screen-safe-area" : undefined} style={frameStyle}>
         {children}
       </View>
     );
   }
 
-  return <SafeAreaView style={style}>{children}</SafeAreaView>;
+  return <SafeAreaView style={frameStyle}>{children}</SafeAreaView>;
 }
+
+const styles = StyleSheet.create({
+  frame: { flex: 1 },
+  passThrough: { pointerEvents: "box-none" },
+});

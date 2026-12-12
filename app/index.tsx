@@ -1,35 +1,32 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useRouter, useSitemap } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 
-import { ScreenFrame } from "@/components/layout/screen-frame";
-import { APP_NAME, APP_TAGLINE } from "@/constants/app";
-import { spacing, typography } from "@/theme/tokens";
+import { SPLASH_DEMO_MS, SplashScreen } from "@/features/splash/SplashScreen";
+import { findOnboardingEntry } from "@/features/splash/find-onboarding-entry";
 
 export default function IndexRoute() {
-  return (
-    <ScreenFrame>
-      <View className="flex-1 items-center justify-center" style={styles.content}>
-        <Text accessibilityRole="header" className="text-center text-forest" style={styles.title}>
-          {APP_NAME}
-        </Text>
-        <Text className="text-center text-ink" style={styles.body}>
-          {APP_TAGLINE}
-        </Text>
-        <Text className="text-center text-ink" style={styles.body}>
-          Project setup completed
-        </Text>
-      </View>
-    </ScreenFrame>
-  );
-}
+  const router = useRouter();
+  const sitemap = useSitemap();
+  const onboardingEntry = findOnboardingEntry(sitemap);
+  const [ready, setReady] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const replaced = useRef(false);
+  const markReady = useCallback(() => setReady(true), []);
 
-const styles = StyleSheet.create({
-  content: { gap: spacing.sm, padding: spacing.lg },
-  title: {
-    fontFamily: typography.fontFamily.semibold,
-    fontSize: typography.fontSize.title,
-  },
-  body: {
-    fontFamily: typography.fontFamily.regular,
-    fontSize: typography.fontSize.body,
-  },
-});
+  useFocusEffect(useCallback(() => {
+    if (!ready) return;
+
+    if (finished) {
+      if (onboardingEntry && !replaced.current) {
+        replaced.current = true;
+        router.replace(onboardingEntry);
+      }
+      return;
+    }
+
+    const timer = setTimeout(() => setFinished(true), SPLASH_DEMO_MS);
+    return () => clearTimeout(timer);
+  }, [ready, finished, onboardingEntry, router]));
+
+  return <SplashScreen ready={ready} finished={finished} onReady={markReady} />;
+}

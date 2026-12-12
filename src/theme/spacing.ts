@@ -1,0 +1,18 @@
+export const spacing = {
+  4: 4,
+  8: 8,
+  12: 12,
+  16: 16,
+  20: 20,
+  24: 24,
+  32: 32,
+  40: 40,
+  48: 48,
+  64: 64,
+} as const;
+
+export const layout = {
+  screenPaddingHorizontal: spacing[20],
+  minTouchTarget: spacing[48],
+  formMaxWidth: 640,
+} as const;

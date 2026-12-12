@@ -3,12 +3,14 @@ import {
   DefaultTheme,
   ThemeProvider as NavigationThemeProvider,
 } from "expo-router/react-navigation";
+import { StatusBar } from "expo-status-bar";
 import { vars } from "nativewind";
 import { type PropsWithChildren, useSyncExternalStore } from "react";
-import { Appearance, Platform, View } from "react-native";
+import { Appearance, Platform, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { usePreferences } from "@/store/preferences";
-import { palettes } from "@/theme/tokens";
+import type { ThemeColors } from "@/theme/colors";
+import { themes } from "@/theme/theme";
 
 const darkModeQuery = "(prefers-color-scheme: dark)";
 
@@ -40,7 +42,7 @@ export function useResolvedTheme() {
   const preference = usePreferences((state) => state.themePreference);
   const scheme = preference === "system" ? systemScheme : preference;
 
-  return { scheme, colors: palettes[scheme] };
+  return themes[scheme];
 }
 
 export function ThemeProvider({ children }: PropsWithChildren) {
@@ -50,28 +52,46 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     ...baseTheme,
     colors: {
       ...baseTheme.colors,
-      primary: colors.forest,
+      primary: colors.primary,
       background: colors.background,
       card: colors.surface,
-      text: colors.ink,
-      border: colors.sage,
+      text: colors.textPrimary,
+      border: colors.border,
       notification: colors.accent,
     },
   };
-  const colorVariables = vars({
-    "--color-forest": colors.forest,
-    "--color-sage": colors.sage,
-    "--color-background": colors.background,
-    "--color-surface": colors.surface,
-    "--color-ink": colors.ink,
-    "--color-accent": colors.accent,
-  });
 
   return (
     <NavigationThemeProvider value={navigationTheme}>
-      <View style={[colorVariables, { flex: 1, backgroundColor: colors.background }]}>
+      <ThemeScope colors={colors} style={{ flex: 1, backgroundColor: colors.background }}>
+        <StatusBar style={scheme === "dark" ? "light" : "dark"} />
         {children}
-      </View>
+      </ThemeScope>
     </NavigationThemeProvider>
   );
+}
+
+// NativeWind's web variables need a local root when content is rendered in a portal.
+export function ThemeScope({ colors, children, style }: PropsWithChildren<{ colors: ThemeColors; style?: StyleProp<ViewStyle> }>) {
+  const colorVariables = vars({
+    "--color-primary": colors.primary,
+    "--color-primary-light": colors.primaryLight,
+    "--color-background": colors.background,
+    "--color-surface": colors.surface,
+    "--color-foreground": colors.textPrimary,
+    "--color-foreground-muted": colors.textSecondary,
+    "--color-accent": colors.accent,
+    "--color-border": colors.border,
+    "--color-border-strong": colors.borderStrong,
+    "--color-success": colors.success,
+    "--color-success-text": colors.successText,
+    "--color-warning": colors.warning,
+    "--color-warning-text": colors.warningText,
+    "--color-error": colors.error,
+    "--color-error-text": colors.errorText,
+    "--color-on-primary": colors.onPrimary,
+    "--color-on-accent": colors.onAccent,
+  });
+
+  return <View style={[colorVariables, style]}>{children}</View>;
 }

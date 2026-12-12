@@ -1,32 +1,18 @@
 import type { ErrorBoundaryProps } from "expo-router";
-import { Button, StyleSheet, Text, View } from "react-native";
-
-import { ScreenFrame } from "@/components/layout/screen-frame";
-import { useResolvedTheme } from "@/theme/theme-provider";
-import { spacing, typography } from "@/theme/tokens";
+import { StyleSheet } from "react-native";
+import { AppScreen } from "@/components/layout/AppScreen";
+import { spacing } from "@/theme/spacing";
+import { AppErrorState } from "./AppErrorState";
 
 export function RouteErrorBoundary({ retry }: ErrorBoundaryProps) {
-  const { colors } = useResolvedTheme();
-
   return (
-    <ScreenFrame>
-      <View style={styles.content}>
-        <Text accessibilityRole="alert" style={[styles.message, { color: colors.ink }]}>
-          GrowMate couldn’t load this page.
-        </Text>
-        <Button title="Try again" color={colors.forest} onPress={() => void retry()} />
-      </View>
-    </ScreenFrame>
+    <AppScreen contentStyle={styles.content}>
+      <AppErrorState
+        message="GrowMate couldn’t load this page."
+        action={{ label: "Try again", onPress: () => void retry() }}
+      />
+    </AppScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  content: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.md,
-    padding: spacing.lg,
-  },
-  message: { fontSize: typography.fontSize.body },
-});
+const styles = StyleSheet.create({ content: { justifyContent: "center", paddingVertical: spacing[24] } });
