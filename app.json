@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "GrowMate",
+    "description": "A modern plant care assistant mobile application.",
+    "slug": "growmate",
+    "version": "0.1.0",
+    "scheme": "growmate",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      "expo-splash-screen"
+    ],
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
