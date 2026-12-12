@@ -31,7 +31,7 @@ import { OnboardingPagination } from "./OnboardingPagination";
 
 const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<OnboardingSlide>);
 
-const NEXT_ENTRY_ROUTE = "/onboarding-complete" as const;
+const NEXT_ENTRY_ROUTE = "/login" as const;
 
 type SlidePageProps = {
   item: OnboardingSlide;
@@ -129,6 +129,7 @@ export function OnboardingScreen() {
   const [activeIndex, setActiveIndex] = useState(0);
   const activeIndexRef = useRef(0);
   const scrollX = useSharedValue(0);
+  const lastReportedIndex = useSharedValue(0);
 
   const narrow = width < 360;
   const compact = height < 660;
@@ -161,7 +162,8 @@ export function OnboardingScreen() {
           0,
           Math.min(ONBOARDING_SLIDES.length - 1, Math.round(x / width)),
         );
-        if (nextIndex !== activeIndexRef.current) {
+        if (nextIndex !== lastReportedIndex.get()) {
+          lastReportedIndex.set(nextIndex);
           runOnJS(syncIndexFromOffset)(x);
         }
       }
@@ -179,13 +181,14 @@ export function OnboardingScreen() {
     (index: number) => {
       const target = Math.max(0, Math.min(ONBOARDING_SLIDES.length - 1, index));
       activeIndexRef.current = target;
+      lastReportedIndex.set(target);
       setActiveIndex(target);
       listRef.current?.scrollToOffset({
         offset: target * width,
         animated: !reduceMotion,
       });
     },
-    [width, reduceMotion],
+    [width, reduceMotion, lastReportedIndex],
   );
 
   const completeOnboarding = useCallback(() => {

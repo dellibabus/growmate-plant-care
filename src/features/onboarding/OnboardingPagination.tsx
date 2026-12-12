@@ -75,7 +75,7 @@ function PaginationDot({
         Extrapolation.CLAMP,
       ),
     };
-  }, [index, isActive, slideWidth, reduceMotion]);
+  });
 
   return (
     <Pressable
