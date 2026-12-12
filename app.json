@@ -2,15 +2,35 @@
   "expo": {
     "name": "GrowMate",
     "description": "A modern plant care assistant mobile application.",
-    "slug": "growmate",
+    "slug": "growmate-plant-care",
     "version": "0.1.0",
     "scheme": "growmate",
+    "icon": "./assets/branding/growmate-icon.png",
     "userInterfaceStyle": "automatic",
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/branding/growmate-icon-adaptive.png",
+        "backgroundColor": "#245C43",
+        "monochromeImage": "./assets/branding/growmate-icon-monochrome.png"
+      }
+    },
     "plugins": [
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      "expo-splash-screen"
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/branding/growmate-icon-monochrome-dark.png",
+          "imageWidth": 176,
+          "resizeMode": "contain",
+          "backgroundColor": "#F7F8F1",
+          "dark": {
+            "image": "./assets/branding/growmate-icon-adaptive.png",
+            "backgroundColor": "#111B16"
+          }
+        }
+      ]
     ],
     "web": {
       "bundler": "metro"
