@@ -32,6 +32,8 @@ export function HomeScreen({ user }: { user: AuthUser }) {
   function selectDestination(destination: HomeDestination) {
     if (destination === "home") {
       scroll.current?.scrollTo({ y: 0, animated: false });
+    } else if (destination === "garden") {
+      router.navigate("/garden");
     } else {
       setDialog(destination);
     }
@@ -63,7 +65,7 @@ export function HomeScreen({ user }: { user: AuthUser }) {
             <GardenOverview />
             <TodayCare completedIds={completedIds} onComplete={completeTask} onViewAll={() => setDialog("care")} />
             <QuickActions onAction={setDialog} />
-            <GardenPreview completedIds={completedIds} onViewAll={() => setDialog("garden")} />
+            <GardenPreview completedIds={completedIds} onViewAll={() => selectDestination("garden")} />
             <GardeningTip />
           </View>
         </ScrollView>

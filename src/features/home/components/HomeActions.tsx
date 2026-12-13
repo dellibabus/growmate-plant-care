@@ -7,8 +7,8 @@ import { radii } from "@/theme/radius";
 import { layout, spacing } from "@/theme/spacing";
 import { useResolvedTheme } from "@/theme/theme-provider";
 
-export type FutureDestination = "garden" | "add" | "scan" | "explore";
-export type HomeDestination = FutureDestination | "home" | "profile";
+export type FutureDestination = "add" | "scan" | "explore";
+export type HomeDestination = FutureDestination | "home" | "garden" | "profile";
 
 const quickActions = [
   { id: "add", label: "Add a plant", icon: Sprout },
@@ -54,14 +54,19 @@ export function QuickActions({ onAction }: { onAction: (destination: FutureDesti
   );
 }
 
-export function HomeTabBar({ onSelect }: { onSelect: (destination: HomeDestination) => void }) {
+type TabBarProps = {
+  activeTab?: "home" | "garden";
+  onSelect: (destination: HomeDestination) => void;
+};
+
+export function HomeTabBar({ activeTab = "home", onSelect }: TabBarProps) {
   const { colors } = useResolvedTheme();
 
   return (
     <View style={[styles.tabBar, { borderColor: colors.border, backgroundColor: colors.surface }]}>
       <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Main navigation">
         {tabs.map(({ id, label, icon: Icon }) => {
-          const active = id === "home";
+          const active = id === activeTab;
           const tone = active ? "primary" : "textSecondary";
           return (
             <Pressable

@@ -9,12 +9,12 @@ import { usePreferences } from "@/store/preferences";
 import { spacing } from "@/theme/spacing";
 import type { ThemePreference } from "@/theme/theme";
 
-export type HomeDialogId = FutureDestination | "notifications" | "care" | "profile";
+type HomeUtilityDialogId = FutureDestination | "notifications" | "profile";
+export type HomeDialogId = HomeUtilityDialogId | "care";
 
 // Keep unavailable destinations out of the router until their screens exist.
 const placeholders = {
-  garden: { title: "My garden", description: "The full garden will be available in a future update. For now, browse your plants on Home." },
-  add: { title: "Add a plant", description: "Adding plants will be available when the full garden opens." },
+  add: { title: "Add a plant", description: "Adding plants will be available in a future update." },
   scan: { title: "Scan a plant", description: "Plant scanning will be available in a future update." },
   explore: { title: "Explore plants", description: "The plant library will be available in a future update." },
   notifications: { title: "Notifications", description: "Notification history will be available in a future update. You can see care reminders under Today's care." },
@@ -35,16 +35,22 @@ type Props = {
   onLogout: () => void;
 };
 
-export function HomeDialog({ dialog, user, completedIds, onComplete, onClose, onLogout }: Props) {
-  const modalProps = { visible: true, onClose, animationType: "none", keyboardAware: false } as const;
-
+export function HomeDialog({ dialog, completedIds, onComplete, ...props }: Props) {
   if (dialog === "care") {
     return (
-      <AppModal {...modalProps} title="Today's care">
+      <AppModal visible onClose={props.onClose} animationType="none" keyboardAware={false} title="Today's care">
         <CareTaskList completedIds={completedIds} onComplete={onComplete} />
       </AppModal>
     );
   }
+
+  return <HomeUtilityDialog dialog={dialog} {...props} />;
+}
+
+type UtilityDialogProps = Pick<Props, "user" | "onClose" | "onLogout"> & { dialog: HomeUtilityDialogId };
+
+export function HomeUtilityDialog({ dialog, user, onClose, onLogout }: UtilityDialogProps) {
+  const modalProps = { visible: true, onClose, animationType: "none", keyboardAware: false } as const;
 
   if (dialog === "profile") {
     return (

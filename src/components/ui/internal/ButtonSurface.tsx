@@ -18,6 +18,8 @@ export type ButtonControlProps = Omit<PressableProps, "children" | "style"> & {
   size?: ComponentSize;
   fullWidth?: boolean;
   loading?: boolean;
+  // NativeWind consumes cssInterop on the first JSX element that receives it.
+  useNativePressableStyle?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -28,7 +30,7 @@ type ButtonSurfaceProps = ButtonControlProps & {
 
 export function ButtonSurface({
   variant = "primary", size = "medium", disabled, loading = false, fullWidth, iconOnly,
-  style, accessibilityState, renderContent, onFocus, onBlur, ...props
+  style, accessibilityState, renderContent, onFocus, onBlur, useNativePressableStyle, ...props
 }: ButtonSurfaceProps) {
   const { colors } = useResolvedTheme();
   const [focused, setFocused] = useState(false);
@@ -39,6 +41,7 @@ export function ButtonSurface({
   return (
     <Pressable
       {...props}
+      cssInterop={useNativePressableStyle ? false : props.cssInterop}
       accessibilityRole="button"
       aria-disabled={!!inactive}
       aria-busy={loading}
