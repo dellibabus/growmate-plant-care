@@ -1,6 +1,6 @@
 import { Redirect } from "expo-router";
 
-import { HomePlaceholderScreen } from "@/features/authentication/screens/HomePlaceholderScreen";
+import { HomeScreen } from "@/features/home/screens/HomeScreen";
 import { useAuthStore } from "@/store/auth";
 
 export default function HomeRoute() {
@@ -11,5 +11,5 @@ export default function HomeRoute() {
     return <Redirect href="/login" />;
   }
 
-  return <HomePlaceholderScreen />;
+  return <HomeScreen key={currentUser.id} user={currentUser} />;
 }
