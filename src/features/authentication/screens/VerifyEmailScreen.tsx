@@ -34,7 +34,7 @@ export function VerifyEmailScreen() {
     return () => clearTimeout(timer);
   }, [countdown]);
 
-  const handleVerify = useCallback(() => {
+  const handleVerify = useCallback(async () => {
     if (submittingRef.current) return;
 
     if (otp.trim().length < OTP_LENGTH) {
@@ -47,20 +47,12 @@ export function VerifyEmailScreen() {
     setError(undefined);
     setStatusMessage(undefined);
 
-    const result = verifyRegistrationOtp(otp);
-    if (!result.ok) {
-      submittingRef.current = false;
-      setSubmitting(false);
-      setError(result.error);
-      return;
-    }
-
-    // Registration OTP verified: session is now authenticated; go directly to /home.
-    if (router.canDismiss()) {
-      router.dismissAll();
-    }
-    router.replace("/home");
-  }, [otp, verifyRegistrationOtp, router]);
+    const result = await verifyRegistrationOtp(otp);
+    if (result.ok) return;
+    submittingRef.current = false;
+    setSubmitting(false);
+    setError(result.error);
+  }, [otp, verifyRegistrationOtp]);
 
   const handleResend = useCallback(() => {
     if (countdown > 0) return;
@@ -75,6 +67,7 @@ export function VerifyEmailScreen() {
   }, [countdown, resendOtp]);
 
   const handleChangeEmail = useCallback(() => {
+    if (submittingRef.current) return;
     clearPendingRegistration();
     router.replace("/register");
   }, [clearPendingRegistration, router]);

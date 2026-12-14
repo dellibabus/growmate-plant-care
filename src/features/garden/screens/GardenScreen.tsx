@@ -15,7 +15,6 @@ import { GardenSummary } from "@/features/garden/components/GardenSummary";
 import type { CollectionPlant, GardenFilter, GardenView } from "@/features/garden/types";
 import { HomeTabBar, type HomeDestination } from "@/features/home/components/HomeActions";
 import { HomeUtilityDialog } from "@/features/home/components/HomeDialog";
-import { useAuthStore } from "@/store/auth";
 import { palettes } from "@/theme/colors";
 import { radii } from "@/theme/radius";
 import { layout, spacing } from "@/theme/spacing";
@@ -25,9 +24,11 @@ type PlantRow = { first: CollectionPlant; second?: CollectionPlant };
 type GardenDialog = "add" | "scan" | "explore" | "profile" | CollectionPlant;
 type Props = { user: AuthUser; plants: readonly CollectionPlant[] };
 
+const fabSize = layout.minTouchTarget + spacing[8];
+const fabBottomInset = spacing[12];
+
 export function GardenScreen({ user, plants }: Props) {
   const router = useRouter();
-  const logout = useAuthStore((state) => state.logout);
   const { colors, shadows } = useResolvedTheme();
   const { width } = useWindowDimensions();
   const { left, right } = useSafeAreaInsets();
@@ -38,7 +39,10 @@ export function GardenScreen({ user, plants }: Props) {
   const [dialog, setDialog] = useState<GardenDialog | null>(null);
   const search = query.trim().toLowerCase();
   const healthy = plants.filter((plant) => plant.health === "healthy").length;
-  const cardWidth = (Math.min(width - left - right, layout.formMaxWidth) - 2 * layout.screenPaddingHorizontal - spacing[12]) / 2;
+  const safeWidth = width - left - right;
+  const contentWidth = Math.min(safeWidth, layout.formMaxWidth);
+  const cardWidth = (contentWidth - 2 * layout.screenPaddingHorizontal - spacing[12]) / 2;
+  const fabRightInset = (safeWidth - contentWidth) / 2 + layout.screenPaddingHorizontal;
 
   const filtered = useMemo(() => {
     const terms = search.split(/\s+/).filter(Boolean);
@@ -76,7 +80,6 @@ export function GardenScreen({ user, plants }: Props) {
 
   function handleLogout() {
     setDialog(null);
-    logout();
     if (router.canDismiss()) router.dismissAll();
     router.replace("/login");
   }
@@ -101,7 +104,7 @@ export function GardenScreen({ user, plants }: Props) {
             keyExtractor={({ first }) => first.id}
             ListHeaderComponent={
               <View style={styles.header}>
-                <GardenHeader total={plants.length} onAdd={openAdd} />
+                <GardenHeader />
                 <GardenSummary total={plants.length} healthy={healthy} />
                 <GardenControls
                   query={query} setQuery={setQuery} filter={filter} setFilter={setFilter}
@@ -114,7 +117,6 @@ export function GardenScreen({ user, plants }: Props) {
                 isGardenEmpty={plants.length === 0}
                 searching={!!search}
                 filter={filter}
-                onAdd={openAdd}
                 onClear={() => {
                   setQuery("");
                   setFilter("All");
@@ -128,17 +130,15 @@ export function GardenScreen({ user, plants }: Props) {
               </View>
             ) : <PlantListItem plant={item.first} onOpen={openDialog} />}
           />
-          <View style={[styles.dock, { backgroundColor: colors.background }]}>
-            <ButtonSurface
-              useNativePressableStyle
-              iconOnly
-              size="large"
-              accessibilityLabel="Add Plant"
-              onPress={openAdd}
-              style={[styles.add, shadows.raised, { borderColor: colors.primary }]}
-              renderContent={(_, _color, size) => <Plus size={size} color={palettes.light.onPrimary} aria-hidden />}
-            />
-          </View>
+          <ButtonSurface
+            useNativePressableStyle
+            iconOnly
+            size="large"
+            accessibilityLabel="Add Plant"
+            onPress={openAdd}
+            style={[styles.add, shadows.subtle, { right: fabRightInset }]}
+            renderContent={(_, _color, size) => <Plus size={size} color={palettes.light.onPrimary} aria-hidden />}
+          />
         </KeyboardAvoidingView>
       </SafeAreaView>
       <SafeAreaView edges={["bottom", "left", "right"]} style={{ backgroundColor: colors.surface }}>
@@ -161,13 +161,16 @@ export function GardenScreen({ user, plants }: Props) {
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
-  list: { flex: 1, width: "100%", maxWidth: layout.formMaxWidth, alignSelf: "center" },
-  listContent: { paddingHorizontal: layout.screenPaddingHorizontal, paddingTop: spacing[12], paddingBottom: spacing[16], gap: spacing[12] },
+  list: {
+    flex: 1, width: "100%", maxWidth: layout.formMaxWidth, alignSelf: "center",
+    // Keep the scroll viewport above the FAB even while a card is passing its row.
+    marginBottom: fabSize + fabBottomInset + spacing[8],
+  },
+  listContent: { paddingHorizontal: layout.screenPaddingHorizontal, paddingTop: spacing[12], paddingBottom: spacing[8], gap: spacing[12] },
   header: { gap: spacing[12] },
   gridRow: { flexDirection: "row", gap: spacing[12], alignItems: "stretch" },
-  dock: {
-    width: "100%", maxWidth: layout.formMaxWidth, alignSelf: "center", alignItems: "flex-end",
-    paddingHorizontal: layout.screenPaddingHorizontal, paddingTop: spacing[4], paddingBottom: spacing[8],
+  add: {
+    position: "absolute", bottom: fabBottomInset, width: fabSize, height: fabSize,
+    borderRadius: radii.pill, backgroundColor: palettes.light.primary, borderColor: palettes.light.primary,
   },
-  add: { width: 56, height: 56, borderRadius: radii.pill, alignSelf: "flex-end", backgroundColor: palettes.light.primary },
 });

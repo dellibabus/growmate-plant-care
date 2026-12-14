@@ -27,7 +27,7 @@ export function ResetPasswordScreen() {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
 
-  const handleReset = useCallback(() => {
+  const handleReset = useCallback(async () => {
     if (submittingRef.current) return;
 
     const nextPasswordError = validatePasswordField(newPassword);
@@ -41,19 +41,12 @@ export function ResetPasswordScreen() {
     submittingRef.current = true;
     setSubmitting(true);
 
-    const result = resetPassword(newPassword);
-    if (!result.ok) {
-      submittingRef.current = false;
-      setSubmitting(false);
-      setFormError(result.error);
-      return;
-    }
-
-    if (router.canDismiss()) {
-      router.dismissAll();
-    }
-    router.replace("/password-reset-success");
-  }, [newPassword, confirmPassword, resetPassword, router]);
+    const result = await resetPassword(newPassword);
+    if (result.ok) return;
+    submittingRef.current = false;
+    setSubmitting(false);
+    setFormError(result.error);
+  }, [newPassword, confirmPassword, resetPassword]);
 
   return (
     <AppScreen

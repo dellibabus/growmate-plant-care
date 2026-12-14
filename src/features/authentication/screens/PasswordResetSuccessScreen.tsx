@@ -17,10 +17,7 @@ export function PasswordResetSuccessScreen() {
   const handleBackToLogin = useCallback(() => {
     if (navigatingRef.current) return;
     navigatingRef.current = true;
-    if (router.canDismiss()) {
-      router.dismissAll();
-    }
-    router.replace("/login");
+    router.dismissTo("/login");
   }, [router]);
 
   return (

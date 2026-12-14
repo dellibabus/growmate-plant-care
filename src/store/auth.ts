@@ -15,17 +15,18 @@ type AuthState = {
   isLoading: boolean;
   pendingRegistration: PendingRegistration | null;
   pendingPasswordReset: PendingPasswordReset | null;
+  passwordResetCompleted: boolean;
 
-  register: (input: RegisterInput) => AuthResult<PendingRegistration>;
-  verifyRegistrationOtp: (otp: string) => AuthResult<AuthUser>;
-  login: (email: string, password: string) => AuthResult<AuthUser>;
+  register: (input: RegisterInput) => Promise<AuthResult<PendingRegistration>>;
+  verifyRegistrationOtp: (otp: string) => Promise<AuthResult<AuthUser>>;
+  login: (email: string, password: string) => Promise<AuthResult<AuthUser>>;
   requestPasswordReset: (email: string) => AuthResult<{ email: string }>;
   verifyPasswordResetOtp: (otp: string) => AuthResult<{ email: string }>;
-  resetPassword: (newPassword: string) => AuthResult<void>;
+  resetPassword: (newPassword: string) => Promise<AuthResult<void>>;
   resendOtp: (purpose: OtpPurpose) => AuthResult<void>;
   clearPendingRegistration: () => void;
   clearPendingPasswordReset: () => void;
-  logout: () => void;
+  logout: () => Promise<AuthResult<void>>;
 };
 
 export const useAuthStore = create<AuthState>()((set, get) => ({
@@ -34,10 +35,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   isLoading: false,
   pendingRegistration: null,
   pendingPasswordReset: null,
+  passwordResetCompleted: false,
 
-  register: (input) => {
+  register: async (input) => {
     set({ isLoading: true });
-    const result = mockAuthService.register(input);
+    const result = await mockAuthService.register(input);
     if (result.ok) {
       set({
         isLoading: false,
@@ -49,14 +51,14 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     return result;
   },
 
-  verifyRegistrationOtp: (otp) => {
+  verifyRegistrationOtp: async (otp) => {
     const pending = get().pendingRegistration;
     if (!pending) {
       return { ok: false, error: "No pending registration found. Please register again." };
     }
 
     set({ isLoading: true });
-    const result = mockAuthService.verifyRegistrationOtp(pending.email, otp);
+    const result = await mockAuthService.verifyRegistrationOtp(pending.email, otp);
     if (result.ok) {
       set({
         isLoading: false,
@@ -70,9 +72,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     return result;
   },
 
-  login: (email, password) => {
+  login: async (email, password) => {
     set({ isLoading: true });
-    const result = mockAuthService.login(email, password);
+    const result = await mockAuthService.login(email, password);
     if (result.ok) {
       set({
         isLoading: false,
@@ -80,6 +82,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         currentUser: result.data,
         pendingRegistration: null,
         pendingPasswordReset: null,
+        passwordResetCompleted: false,
       });
     } else {
       set({ isLoading: false });
@@ -94,6 +97,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       set({
         isLoading: false,
         pendingPasswordReset: { email: result.data.email, otpVerified: false },
+        passwordResetCompleted: false,
       });
     } else {
       set({ isLoading: false });
@@ -120,19 +124,20 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     return result;
   },
 
-  resetPassword: (newPassword) => {
+  resetPassword: async (newPassword) => {
     const pending = get().pendingPasswordReset;
     if (!pending || !pending.otpVerified) {
       return { ok: false, error: "Please verify your reset code first." };
     }
 
     set({ isLoading: true });
-    const result = mockAuthService.resetPassword(pending.email, newPassword);
+    const result = await mockAuthService.resetPassword(pending.email, newPassword);
     if (result.ok) {
       // Do NOT authenticate the user after password reset.
       set({
         isLoading: false,
         pendingPasswordReset: null,
+        passwordResetCompleted: true,
       });
     } else {
       set({ isLoading: false });
@@ -158,17 +163,34 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   },
 
   clearPendingPasswordReset: () => {
-    set({ pendingPasswordReset: null });
+    set({ pendingPasswordReset: null, passwordResetCompleted: false });
   },
 
-  logout: () => {
-    mockAuthService.logout();
+  logout: async () => {
+    set({ isLoading: true });
+    const result = await mockAuthService.logout();
+    if (!result.ok) {
+      set({ isLoading: false });
+      return result;
+    }
     set({
       isAuthenticated: false,
       currentUser: null,
       isLoading: false,
       pendingRegistration: null,
       pendingPasswordReset: null,
+      passwordResetCompleted: false,
     });
+    return result;
   },
 }));
+
+let hydration: Promise<void> | undefined;
+
+export function hydrateAuth() {
+  hydration ??= mockAuthService.restoreSession().then((result) => {
+    const currentUser = result.ok ? result.data : null;
+    useAuthStore.setState({ currentUser, isAuthenticated: currentUser !== null });
+  });
+  return hydration;
+}

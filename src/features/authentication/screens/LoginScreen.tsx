@@ -29,7 +29,7 @@ export function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
 
-  const handleSignIn = useCallback(() => {
+  const handleSignIn = useCallback(async () => {
     if (submittingRef.current) return;
 
     const nextEmailError = validateEmailField(email);
@@ -44,19 +44,16 @@ export function LoginScreen() {
     submittingRef.current = true;
     setSubmitting(true);
 
-    const result = login(email, password);
-    if (!result.ok) {
+    try {
+      const result = await login(email, password);
+      if (!result.ok) setFormError(result.error);
+    } catch {
+      setFormError("Could not sign in. Please try again.");
+    } finally {
       submittingRef.current = false;
       setSubmitting(false);
-      setFormError(result.error);
-      return;
     }
-
-    if (router.canDismiss()) {
-      router.dismissAll();
-    }
-    router.replace("/home");
-  }, [email, password, login, router]);
+  }, [email, password, login]);
 
   const handleGoogleSignIn = useCallback(async () => {
     if (googleLoading || submittingRef.current) return;

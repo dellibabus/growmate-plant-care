@@ -28,6 +28,7 @@ import { useResolvedTheme } from "@/theme/theme-provider";
 import { ONBOARDING_SLIDES, type OnboardingSlide } from "./onboarding-data";
 import { OnboardingIllustration } from "./OnboardingIllustration";
 import { OnboardingPagination } from "./OnboardingPagination";
+import { saveOnboardingCompletion } from "./onboarding-storage";
 
 const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<OnboardingSlide>);
 
@@ -126,6 +127,7 @@ export function OnboardingScreen() {
   const reduceMotion = useReducedMotion();
   const listRef = useRef<FlatList<OnboardingSlide>>(null);
   const navigatingRef = useRef(false);
+  const [completionError, setCompletionError] = useState<string>();
   const [activeIndex, setActiveIndex] = useState(0);
   const activeIndexRef = useRef(0);
   const scrollX = useSharedValue(0);
@@ -191,15 +193,23 @@ export function OnboardingScreen() {
     [width, reduceMotion, lastReportedIndex],
   );
 
-  const completeOnboarding = useCallback(() => {
+  const completeOnboarding = useCallback(async () => {
     if (navigatingRef.current) return;
     navigatingRef.current = true;
+    setCompletionError(undefined);
+    try {
+      await saveOnboardingCompletion();
+    } catch {
+      setCompletionError("Could not save onboarding progress. Please try again.");
+      navigatingRef.current = false;
+      return;
+    }
     router.replace(NEXT_ENTRY_ROUTE);
   }, [router]);
 
   const handlePrimaryAction = useCallback(() => {
     if (isLastSlide) {
-      completeOnboarding();
+      void completeOnboarding();
       return;
     }
     goToSlide(activeIndex + 1);
@@ -242,7 +252,7 @@ export function OnboardingScreen() {
             label="Skip"
             variant="ghost"
             size="small"
-            onPress={completeOnboarding}
+            onPress={() => router.replace(NEXT_ENTRY_ROUTE)}
             accessibilityLabel="Skip onboarding"
             accessibilityHint="Skips the introduction and continues to the next screen"
           />
@@ -279,6 +289,9 @@ export function OnboardingScreen() {
           onSelectSlide={goToSlide}
         />
 
+        {completionError && (
+          <AppText align="center" color="errorText" variant="bodySmall" accessibilityRole="alert">{completionError}</AppText>
+        )}
         <View
           style={[
             styles.ctaContainer,

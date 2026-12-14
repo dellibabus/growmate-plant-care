@@ -1,4 +1,3 @@
-import Plus from "lucide-react-native/icons/plus";
 import X from "lucide-react-native/icons/x";
 import { Image, StyleSheet } from "react-native";
 
@@ -12,11 +11,10 @@ type Props = {
   isGardenEmpty: boolean;
   searching: boolean;
   filter: GardenFilter;
-  onAdd: () => void;
   onClear: () => void;
 };
 
-export function GardenEmptyState({ isGardenEmpty, searching, filter, onAdd, onClear }: Props) {
+export function GardenEmptyState({ isGardenEmpty, searching, filter, onClear }: Props) {
   const title = isGardenEmpty ? "Grow your garden" : searching ? "No matching plants" : `No plants in ${filter}`;
   const message = isGardenEmpty
     ? "Add your first plant to start your collection."
@@ -30,13 +28,13 @@ export function GardenEmptyState({ isGardenEmpty, searching, filter, onAdd, onCl
       <AppEmptyState
         title={title}
         message={message}
-        action={{
+        action={isGardenEmpty ? undefined : {
           useNativePressableStyle: true,
           size: "small",
-          label: isGardenEmpty ? "Add Your First Plant" : "Clear Filters",
-          leadingIcon: isGardenEmpty ? Plus : X,
-          variant: isGardenEmpty ? "primary" : "outline",
-          onPress: isGardenEmpty ? onAdd : onClear,
+          label: "Clear Filters",
+          leadingIcon: X,
+          variant: "outline",
+          onPress: onClear,
         }}
       />
     </AppCard>

@@ -1,5 +1,11 @@
+import { randomUUID } from "expo-crypto";
+
 import type { AuthResult, AuthUser, OtpPurpose } from "@/features/authentication/types";
 import { normalizeEmail, validateEmailField, validateNameField, validatePasswordField } from "@/features/authentication/validation";
+import {
+  createPasswordVerifier, matchesPassword, readMockAuth, writeMockAuth,
+  type MockAccountRecord, type MockAuthState,
+} from "./mock-auth-storage";
 
 /**
  * Development-only OTP code for local mock verification flows.
@@ -9,20 +15,10 @@ export const DEV_AUTH_OTP = "230703";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 
-type MockAccountRecord = {
-  id: string;
-  name: string;
-  email: string;
-  password: string;
-  verified: boolean;
-  createdAt: number;
-};
-
 type PendingRegistrationRecord = {
   name: string;
   email: string;
   password: string;
-  purpose: "registration";
   otp: string;
   expiresAt: number;
 };
@@ -41,15 +37,20 @@ export type RegisterInput = {
   password: string;
 };
 
-const accounts = new Map<string, MockAccountRecord>();
 const pendingRegistrations = new Map<string, PendingRegistrationRecord>();
 const pendingPasswordResets = new Map<string, PendingPasswordResetRecord>();
-let activeUser: AuthUser | null = null;
-let idCounter = 1;
+let storageQueue = Promise.resolve();
 
-function nextUserId(): string {
-  idCounter += 1;
-  return `user_${idCounter}`;
+function withStorage<T>(action: (state: MockAuthState) => Promise<AuthResult<T>>): Promise<AuthResult<T>> {
+  const result = storageQueue.then(async () => {
+    try {
+      return await action(await readMockAuth());
+    } catch {
+      return { ok: false as const, error: "Could not access saved accounts. Please try again." };
+    }
+  });
+  storageQueue = result.then(() => undefined);
+  return result;
 }
 
 function toPublicUser(record: MockAccountRecord): AuthUser {
@@ -61,18 +62,15 @@ function toPublicUser(record: MockAccountRecord): AuthUser {
   };
 }
 
-// Seed a single verified development account for local sign-in testing.
-accounts.set("demo@growmate.app", {
-  id: "user_1",
-  name: "GrowMate Gardener",
-  email: "demo@growmate.app",
-  password: "Password123",
-  verified: true,
-  createdAt: Date.now(),
-});
-
 export const mockAuthService = {
-  register({ name, email, password }: RegisterInput): AuthResult<{ name: string; email: string }> {
+  restoreSession(): Promise<AuthResult<AuthUser | null>> {
+    return withStorage(async ({ accounts, sessionUserId }) => {
+      const account = accounts.find(({ id }) => id === sessionUserId);
+      return { ok: true, data: account ? toPublicUser(account) : null };
+    });
+  },
+
+  async register({ name, email, password }: RegisterInput): Promise<AuthResult<{ name: string; email: string }>> {
     const nameError = validateNameField(name);
     if (nameError) return { ok: false, error: nameError };
 
@@ -83,73 +81,70 @@ export const mockAuthService = {
     if (passwordError) return { ok: false, error: passwordError };
 
     const normalized = normalizeEmail(email);
-    const existing = accounts.get(normalized);
-    if (existing?.verified) {
-      return { ok: false, error: "An account with this email already exists." };
-    }
-
-    const trimmedName = name.trim();
-    pendingRegistrations.set(normalized, {
-      name: trimmedName,
-      email: normalized,
-      password,
-      purpose: "registration",
-      otp: DEV_AUTH_OTP,
-      expiresAt: Date.now() + OTP_TTL_MS,
+    return withStorage(async ({ accounts }) => {
+      if (accounts.some((account) => account.email === normalized)) {
+        return { ok: false, error: "An account with this email already exists." };
+      }
+      const trimmedName = name.trim();
+      pendingRegistrations.set(normalized, {
+        name: trimmedName,
+        email: normalized,
+        password,
+        otp: DEV_AUTH_OTP,
+        expiresAt: Date.now() + OTP_TTL_MS,
+      });
+      return { ok: true, data: { name: trimmedName, email: normalized } };
     });
-
-    return { ok: true, data: { name: trimmedName, email: normalized } };
   },
 
-  verifyRegistrationOtp(email: string, otp: string): AuthResult<AuthUser> {
+  verifyRegistrationOtp(email: string, otp: string): Promise<AuthResult<AuthUser>> {
     const normalized = normalizeEmail(email);
-    const pending = pendingRegistrations.get(normalized);
-    if (!pending || pending.purpose !== "registration") {
-      return { ok: false, error: "No pending registration found. Please register again." };
-    }
+    return withStorage(async (state) => {
+      const pending = pendingRegistrations.get(normalized);
+      if (!pending) {
+        return { ok: false, error: "No pending registration found. Please register again." };
+      }
+      if (Date.now() > pending.expiresAt) {
+        return { ok: false, error: "Verification code expired. Please tap Resend OTP." };
+      }
+      if (otp.trim() !== pending.otp) {
+        return { ok: false, error: "Invalid verification code. Please check and try again." };
+      }
+      if (state.accounts.some((account) => account.email === normalized)) {
+        return { ok: false, error: "An account with this email already exists." };
+      }
 
-    if (Date.now() > pending.expiresAt) {
-      return { ok: false, error: "Verification code expired. Please tap Resend OTP." };
-    }
-
-    if (otp.trim() !== pending.otp) {
-      return { ok: false, error: "Invalid verification code. Please check and try again." };
-    }
-
-    const newAccount: MockAccountRecord = {
-      id: nextUserId(),
-      name: pending.name,
-      email: pending.email,
-      password: pending.password,
-      verified: true,
-      createdAt: Date.now(),
-    };
-
-    accounts.set(normalized, newAccount);
-    pendingRegistrations.delete(normalized);
-
-    const user = toPublicUser(newAccount);
-    activeUser = user;
-    return { ok: true, data: user };
+      const newAccount: MockAccountRecord = {
+        id: randomUUID(),
+        name: pending.name,
+        email: pending.email,
+        verifier: await createPasswordVerifier(pending.password),
+        verified: true,
+        createdAt: Date.now(),
+      };
+      if (pendingRegistrations.get(normalized) !== pending) {
+        return { ok: false, error: "No pending registration found. Please register again." };
+      }
+      await writeMockAuth({ ...state, accounts: [...state.accounts, newAccount], sessionUserId: newAccount.id });
+      pendingRegistrations.delete(normalized);
+      return { ok: true, data: toPublicUser(newAccount) };
+    });
   },
 
-  login(email: string, password: string): AuthResult<AuthUser> {
+  async login(email: string, password: string): Promise<AuthResult<AuthUser>> {
     const emailError = validateEmailField(email);
     if (emailError) return { ok: false, error: emailError };
-
-    if (!password) {
-      return { ok: false, error: "Password is required." };
-    }
+    if (!password) return { ok: false, error: "Password is required." };
 
     const normalized = normalizeEmail(email);
-    const record = accounts.get(normalized);
-    if (!record || !record.verified || record.password !== password) {
-      return { ok: false, error: "Invalid email or password." };
-    }
-
-    const user = toPublicUser(record);
-    activeUser = user;
-    return { ok: true, data: user };
+    return withStorage(async (state) => {
+      const record = state.accounts.find((account) => account.email === normalized);
+      if (!record || !(await matchesPassword(password, record))) {
+        return { ok: false, error: "Invalid email or password." };
+      }
+      await writeMockAuth({ ...state, sessionUserId: record.id });
+      return { ok: true, data: toPublicUser(record) };
+    });
   },
 
   requestPasswordReset(email: string): AuthResult<{ email: string }> {
@@ -188,23 +183,30 @@ export const mockAuthService = {
     return { ok: true, data: { email: normalized } };
   },
 
-  resetPassword(email: string, newPassword: string): AuthResult<void> {
+  async resetPassword(email: string, newPassword: string): Promise<AuthResult<void>> {
     const passwordError = validatePasswordField(newPassword);
     if (passwordError) return { ok: false, error: passwordError };
-
     const normalized = normalizeEmail(email);
-    const pending = pendingPasswordResets.get(normalized);
-    if (!pending || !pending.verified || pending.purpose !== "password_reset") {
-      return { ok: false, error: "Please verify your reset code before setting a new password." };
-    }
 
-    const existing = accounts.get(normalized);
-    if (existing && existing.verified) {
-      existing.password = newPassword;
-    }
+    return withStorage(async (state) => {
+      const pending = pendingPasswordResets.get(normalized);
+      if (!pending?.verified) {
+        return { ok: false, error: "Please verify your reset code before setting a new password." };
+      }
 
-    pendingPasswordResets.delete(normalized);
-    return { ok: true, data: undefined };
+      const existing = state.accounts.find((account) => account.email === normalized);
+      if (existing) {
+        const verifier = await createPasswordVerifier(newPassword);
+        if (pendingPasswordResets.get(normalized) !== pending || !pending.verified) {
+          return { ok: false, error: "Please verify your reset code before setting a new password." };
+        }
+        const accounts = state.accounts.map((account) => account.id === existing.id ? { ...account, verifier } : account);
+        await writeMockAuth({ ...state, accounts });
+      }
+
+      pendingPasswordResets.delete(normalized);
+      return { ok: true, data: undefined };
+    });
   },
 
   resendOtp(email: string, purpose: OtpPurpose): AuthResult<void> {
@@ -233,11 +235,12 @@ export const mockAuthService = {
     }
   },
 
-  logout(): void {
-    activeUser = null;
-  },
-
-  getCurrentUser(): AuthUser | null {
-    return activeUser;
+  logout(): Promise<AuthResult<void>> {
+    return withStorage(async (state) => {
+      await writeMockAuth({ ...state, sessionUserId: null });
+      pendingRegistrations.clear();
+      pendingPasswordResets.clear();
+      return { ok: true, data: undefined };
+    });
   },
 };

@@ -1,6 +1,6 @@
 # GrowMate
 
-GrowMate is a plant care assistant for Android and iOS. The startup route displays the branded splash after the saved appearance and fonts are ready. Once an `/onboarding` entry exists, the splash replaces itself with that route after the brief startup presentation.
+GrowMate is a plant care assistant for Android and iOS. The startup route displays the branded splash after the saved appearance, session, and fonts are ready. A valid session opens Home. Signed-out users go to Login after completing onboarding on the final slide, or to onboarding if they have yet to complete it.
 
 ## Local development
 

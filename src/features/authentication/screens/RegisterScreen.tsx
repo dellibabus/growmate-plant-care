@@ -42,7 +42,7 @@ export function RegisterScreen() {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
 
-  const handleRegister = useCallback(() => {
+  const handleRegister = useCallback(async () => {
     if (submittingRef.current) return;
 
     const nextNameError = validateNameField(name);
@@ -74,7 +74,7 @@ export function RegisterScreen() {
     submittingRef.current = true;
     setSubmitting(true);
 
-    const result = register({ name, email, password });
+    const result = await register({ name, email, password });
     submittingRef.current = false;
     setSubmitting(false);
 

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { queryClient } from "@/lib/query-client";
+import { hydrateAuth } from "@/store/auth";
 import { hydratePreferences } from "@/store/preferences";
 import { ThemeProvider } from "@/theme/theme-provider";
 import { interFonts } from "@/theme/typography";
@@ -17,14 +18,14 @@ export { RouteErrorBoundary as ErrorBoundary } from "@/components/common/route-e
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [preferencesReady, setPreferencesReady] = useState(false);
+  const [storageReady, setStorageReady] = useState(false);
   const [fontsLoaded, fontError] = useFonts(interFonts);
-  const ready = preferencesReady && (fontsLoaded || !!fontError);
+  const ready = storageReady && (fontsLoaded || !!fontError);
 
   useEffect(() => {
     let active = true;
-    void hydratePreferences().finally(() => {
-      if (active) setPreferencesReady(true);
+    void Promise.allSettled([hydratePreferences(), hydrateAuth()]).then(() => {
+      if (active) setStorageReady(true);
     });
 
     return () => {

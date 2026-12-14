@@ -11,13 +11,11 @@ import { HomeTabBar, QuickActions, type HomeDestination } from "@/features/home/
 import { HomeDialog, type HomeDialogId } from "@/features/home/components/HomeDialog";
 import { HomeHeader } from "@/features/home/components/HomeHeader";
 import { TodayCare } from "@/features/home/components/TodayCare";
-import { useAuthStore } from "@/store/auth";
 import { layout, spacing } from "@/theme/spacing";
 import { useResolvedTheme } from "@/theme/theme-provider";
 
 export function HomeScreen({ user }: { user: AuthUser }) {
   const router = useRouter();
-  const logout = useAuthStore((state) => state.logout);
   const { colors } = useResolvedTheme();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [completedIds, setCompletedIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -41,7 +39,6 @@ export function HomeScreen({ user }: { user: AuthUser }) {
 
   function handleLogout() {
     setDialog(null);
-    logout();
     if (router.canDismiss()) router.dismissAll();
     router.replace("/login");
   }

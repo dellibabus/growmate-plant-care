@@ -1,10 +1,12 @@
 import { Check, LogOut } from "lucide-react-native";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppButton, AppDivider, AppModal, AppText } from "@/components";
 import type { AuthUser } from "@/features/authentication/types";
 import type { FutureDestination } from "@/features/home/components/HomeActions";
 import { CareTaskList } from "@/features/home/components/TodayCare";
+import { useAuthStore } from "@/store/auth";
 import { usePreferences } from "@/store/preferences";
 import { spacing } from "@/theme/spacing";
 import type { ThemePreference } from "@/theme/theme";
@@ -66,6 +68,25 @@ export function HomeUtilityDialog({ dialog, user, onClose, onLogout }: UtilityDi
 function AccountControls({ user, onLogout }: Pick<Props, "user" | "onLogout">) {
   const preference = usePreferences((state) => state.themePreference);
   const setTheme = usePreferences((state) => state.setThemePreference);
+  const logout = useAuthStore((state) => state.logout);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string>();
+  const logoutPending = useRef(false);
+
+  async function handleLogout() {
+    if (logoutPending.current) return;
+    logoutPending.current = true;
+    setLoggingOut(true);
+    setLogoutError(undefined);
+    const result = await logout();
+    if (result.ok) {
+      onLogout();
+      return;
+    }
+    setLogoutError(result.error);
+    setLoggingOut(false);
+    logoutPending.current = false;
+  }
 
   return (
     <>
@@ -90,7 +111,8 @@ function AccountControls({ user, onLogout }: Pick<Props, "user" | "onLogout">) {
         ))}
       </View>
       <AppDivider />
-      <AppButton label="Log out" leadingIcon={LogOut} variant="outline" fullWidth onPress={onLogout} />
+      {logoutError && <AppText color="errorText" variant="bodySmall" accessibilityRole="alert">{logoutError}</AppText>}
+      <AppButton label="Log out" leadingIcon={LogOut} variant="outline" fullWidth loading={loggingOut} onPress={handleLogout} />
     </>
   );
 }
