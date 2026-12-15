@@ -1,6 +1,8 @@
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import Sprout from "lucide-react-native/icons/sprout";
+import { useState } from "react";
+import { Image, Pressable, StyleSheet, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
 
 import { AppBadge, AppCard, AppText } from "@/components";
 import type { CollectionPlant } from "@/features/garden/types";
@@ -15,7 +17,24 @@ function healthLabel(plant: CollectionPlant) {
 }
 
 function plantLabel(plant: CollectionPlant) {
-  return `View ${plant.name}, ${plant.botanicalName}, ${plant.category}, ${healthLabel(plant)}, ${plant.nextCare}`;
+  return [`View ${plant.name}`, plant.botanicalName, plant.category, healthLabel(plant), plant.nextCare].filter(Boolean).join(", ");
+}
+
+export function PlantPhoto({ image, photoUri, style }: Pick<CollectionPlant, "image" | "photoUri"> & { style: StyleProp<ImageStyle & ViewStyle> }) {
+  const { colors } = useResolvedTheme();
+  const [failed, setFailed] = useState(false);
+  const source = photoUri ? { uri: photoUri } : image;
+  if (source && !failed) {
+    return (
+      <Image source={source} resizeMode="cover" resizeMethod={photoUri ? "resize" : undefined}
+        style={[style, { backgroundColor: colors.border }]} onError={() => setFailed(true)} aria-hidden />
+    );
+  }
+  return (
+    <View style={[style, styles.photoFallback, { backgroundColor: colors.background }]} aria-hidden>
+      <Sprout size={spacing[32]} color={colors.primary} />
+    </View>
+  );
 }
 
 function HealthBadge({ plant }: Pick<PlantProps, "plant">) {
@@ -33,7 +52,7 @@ function NextCare({ label, grid = false }: { label: string; grid?: boolean }) {
 }
 
 export function PlantGridCard({ plant, onOpen, width }: PlantProps & { width: number }) {
-  const { colors, typography } = useResolvedTheme();
+  const { typography } = useResolvedTheme();
 
   return (
     <Pressable
@@ -44,11 +63,9 @@ export function PlantGridCard({ plant, onOpen, width }: PlantProps & { width: nu
       style={({ pressed }) => [{ width }, pressed && styles.pressed]}
     >
       <AppCard padding={0} gap={0} radius="large" elevation="subtle" style={styles.gridCard}>
-        <Image
-          source={plant.image}
-          resizeMode="cover"
-          style={[styles.cover, { height: Math.round(width * 0.78), backgroundColor: colors.border }]}
-          aria-hidden
+        <PlantPhoto
+          key={plant.photoUri} image={plant.image} photoUri={plant.photoUri}
+          style={[styles.cover, { height: Math.round(width * 0.78) }]}
         />
         <View style={styles.gridCopy}>
           <AppText variant="caption" weight={600} color="primary">{plant.category}</AppText>
@@ -75,11 +92,13 @@ export function PlantListItem({ plant, onOpen }: PlantProps) {
       style={({ pressed }) => pressed && styles.pressed}
     >
       <AppCard padding={12} gap={12} radius="large" elevation="subtle" style={styles.listCard}>
-        <Image source={plant.image} resizeMode="cover" style={[styles.thumbnail, { backgroundColor: colors.border }]} aria-hidden />
+        <PlantPhoto key={plant.photoUri} image={plant.image} photoUri={plant.photoUri} style={styles.thumbnail} />
         <View style={styles.listCopy}>
           <View>
             <AppText variant="bodySmall" weight={700}>{plant.name}</AppText>
-            <AppText variant="caption" color="textSecondary" style={styles.botanical}>{plant.botanicalName}</AppText>
+            {plant.botanicalName && (
+              <AppText variant="caption" color="textSecondary" style={styles.botanical}>{plant.botanicalName}</AppText>
+            )}
           </View>
           <HealthBadge plant={plant} />
           <NextCare label={plant.nextCare} />
@@ -94,6 +113,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
   gridCard: { flex: 1, overflow: "hidden" },
   cover: { width: "100%" },
+  photoFallback: { alignItems: "center", justifyContent: "center" },
   gridCopy: { flex: 1, padding: spacing[12], gap: spacing[4] },
   care: { flexDirection: "row", alignItems: "flex-start", gap: spacing[4], marginTop: spacing[4] },
   careText: { flex: 1, minWidth: 0 },

@@ -3,14 +3,18 @@ import { useRef, useState, type ComponentRef } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppScreen } from "@/components";
+import { AppScreen, AppText } from "@/components";
 import type { AuthUser } from "@/features/authentication/types";
+import { careScheduleTasks, tasksForDay, type CareScheduleTask } from "@/features/garden/data/care-schedule";
+import { useGardenCollection } from "@/features/garden/use-garden-collection";
 import { GardenOverview } from "@/features/home/components/GardenOverview";
 import { GardenPreview, GardeningTip } from "@/features/home/components/GardenPreview";
 import { HomeTabBar, QuickActions, type HomeDestination } from "@/features/home/components/HomeActions";
-import { HomeDialog, type HomeDialogId } from "@/features/home/components/HomeDialog";
+import { HomeUtilityDialog, type HomeUtilityDialogId } from "@/features/home/components/HomeDialog";
 import { HomeHeader } from "@/features/home/components/HomeHeader";
 import { TodayCare } from "@/features/home/components/TodayCare";
+import { gardenPreview } from "@/features/home/data/home-mock-data";
+import { completeGardenCare } from "@/store/garden";
 import { layout, spacing } from "@/theme/spacing";
 import { useResolvedTheme } from "@/theme/theme-provider";
 
@@ -18,13 +22,23 @@ export function HomeScreen({ user }: { user: AuthUser }) {
   const router = useRouter();
   const { colors } = useResolvedTheme();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [completedIds, setCompletedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [dialog, setDialog] = useState<HomeDialogId | null>(null);
+  const { plants, today } = useGardenCollection(user.id);
+  const [careError, setCareError] = useState(false);
+  const [dialog, setDialog] = useState<HomeUtilityDialogId | null>(null);
   const [unread, setUnread] = useState(true);
   const firstName = user.name.trim().split(/\s+/)[0] || "gardener";
+  const healthy = plants.filter((plant) => plant.health === "healthy").length;
+  const byId = new Map(plants.map((plant) => [plant.id, plant]));
+  const preview = gardenPreview.flatMap((seed) => {
+    const plant = byId.get(seed.id);
+    return plant ? [plant] : [];
+  });
+  const tasks = tasksForDay(careScheduleTasks(plants, today), today, today).filter((task) => task.status !== "upcoming");
 
-  function completeTask(id: string) {
-    setCompletedIds((current) => current.has(id) ? current : new Set([...current, id]));
+  function completeTask({ plant, taskKey }: CareScheduleTask) {
+    if (!taskKey) return;
+    setCareError(false);
+    void completeGardenCare(user.id, plant.id, taskKey).catch(() => setCareError(true));
   }
 
   function selectDestination(destination: HomeDestination) {
@@ -59,10 +73,11 @@ export function HomeScreen({ user }: { user: AuthUser }) {
               setUnread(false);
               setDialog("notifications");
             }} />
-            <GardenOverview />
-            <TodayCare completedIds={completedIds} onComplete={completeTask} onViewAll={() => setDialog("care")} />
+            <GardenOverview total={plants.length} healthy={healthy} />
+            <TodayCare tasks={tasks} onComplete={completeTask} onViewAll={() => router.push("/care-schedule")} />
+            {careError && <AppText variant="bodySmall" color="errorText" accessibilityRole="alert">Couldn’t record care. Please try again.</AppText>}
             <QuickActions onAction={setDialog} />
-            <GardenPreview completedIds={completedIds} onViewAll={() => selectDestination("garden")} />
+            <GardenPreview plants={preview} onViewAll={() => selectDestination("garden")} />
             <GardeningTip />
           </View>
         </ScrollView>
@@ -71,11 +86,9 @@ export function HomeScreen({ user }: { user: AuthUser }) {
         <HomeTabBar onSelect={selectDestination} />
       </SafeAreaView>
       {dialog && (
-        <HomeDialog
+        <HomeUtilityDialog
           dialog={dialog}
           user={user}
-          completedIds={completedIds}
-          onComplete={completeTask}
           onClose={() => setDialog(null)}
           onLogout={handleLogout}
         />

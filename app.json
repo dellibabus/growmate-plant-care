@@ -8,6 +8,7 @@
     "icon": "./assets/branding/growmate-icon.png",
     "userInterfaceStyle": "automatic",
     "android": {
+      "blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/branding/growmate-icon-adaptive.png",
         "backgroundColor": "#245C43",
@@ -18,6 +19,14 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo from your library to add to a plant in GrowMate.",
+          "cameraPermission": "Use the camera to take a photo of your plant in GrowMate.",
+          "microphonePermission": false
+        }
+      ],
       [
         "expo-splash-screen",
         {

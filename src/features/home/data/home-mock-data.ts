@@ -43,7 +43,6 @@ const pothos: GardenPlant = {
 };
 
 export const gardenPreview = [monstera, snakePlant, pothos];
-export const gardenStats = { total: 8, healthy: 6, attention: 2 } as const;
 
 export const todayTasks: readonly CareTask[] = [
   { id: "water-monstera", plant: monstera, care: "Watering", due: "Due today", nextAfterCompletion: "Check soil in 6 days" },

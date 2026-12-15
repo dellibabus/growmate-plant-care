@@ -2,18 +2,17 @@ import { HeartPulse, Leaf, Sprout } from "lucide-react-native";
 import { Image, StyleSheet, View } from "react-native";
 
 import { AppCard, AppHeading, AppText } from "@/components";
-import { gardenStats, overviewImage } from "@/features/home/data/home-mock-data";
+import { overviewImage } from "@/features/home/data/home-mock-data";
 import { palettes } from "@/theme/colors";
 import { spacing } from "@/theme/spacing";
 
 const forest = palettes.light;
-const stats = [
-  { value: gardenStats.total, label: "Total plants", icon: Sprout, tone: forest.onPrimary },
-  { value: gardenStats.healthy, label: "Healthy plants", icon: Leaf, tone: forest.primaryLight },
-  { value: gardenStats.attention, label: "Need attention", icon: HeartPulse, tone: forest.accent },
-];
-
-export function GardenOverview() {
+export function GardenOverview({ total, healthy }: { total: number; healthy: number }) {
+  const stats = [
+    { value: total, label: "Total plants", icon: Sprout, tone: forest.onPrimary },
+    { value: healthy, label: "Healthy plants", icon: Leaf, tone: forest.primaryLight },
+    { value: total - healthy, label: "Need attention", icon: HeartPulse, tone: forest.accent },
+  ];
   return (
     <AppCard padding={20} gap={16} border="none" radius="container" elevation="raised" style={styles.card}>
       <Image source={overviewImage} resizeMode="cover" style={styles.image} aria-hidden />

@@ -1,7 +1,9 @@
 import { Redirect } from "expo-router";
 
-import { mockGardenPlants } from "@/features/garden/data/garden-mock-data";
+import { AppLoader, AppScreen } from "@/components";
+import type { AuthUser } from "@/features/authentication/types";
 import { GardenScreen } from "@/features/garden/screens/GardenScreen";
+import { useGardenCollection } from "@/features/garden/use-garden-collection";
 import { useAuthStore } from "@/store/auth";
 
 export default function GardenRoute() {
@@ -10,5 +12,13 @@ export default function GardenRoute() {
 
   if (!isAuthenticated || !user) return <Redirect href="/login" />;
 
-  return <GardenScreen key={user.id} user={user} plants={mockGardenPlants} />;
+  return <GardenCollection key={user.id} user={user} />;
+}
+
+function GardenCollection({ user }: { user: AuthUser }) {
+  const { plants, loading } = useGardenCollection(user.id);
+  if (loading) {
+    return <AppScreen contentStyle={{ justifyContent: "center" }}><AppLoader label="Loading your garden" /></AppScreen>;
+  }
+  return <GardenScreen user={user} plants={plants} />;
 }

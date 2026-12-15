@@ -5,14 +5,12 @@ import { StyleSheet, View } from "react-native";
 import { AppButton, AppDivider, AppModal, AppText } from "@/components";
 import type { AuthUser } from "@/features/authentication/types";
 import type { FutureDestination } from "@/features/home/components/HomeActions";
-import { CareTaskList } from "@/features/home/components/TodayCare";
 import { useAuthStore } from "@/store/auth";
 import { usePreferences } from "@/store/preferences";
 import { spacing } from "@/theme/spacing";
 import type { ThemePreference } from "@/theme/theme";
 
-type HomeUtilityDialogId = FutureDestination | "notifications" | "profile";
-export type HomeDialogId = HomeUtilityDialogId | "care";
+export type HomeUtilityDialogId = FutureDestination | "notifications" | "profile";
 
 // Keep unavailable destinations out of the router until their screens exist.
 const placeholders = {
@@ -29,29 +27,13 @@ const themes = [
 ] as const satisfies readonly { value: ThemePreference; label: string }[];
 
 type Props = {
-  dialog: HomeDialogId;
+  dialog: HomeUtilityDialogId;
   user: AuthUser;
-  completedIds: ReadonlySet<string>;
-  onComplete: (id: string) => void;
   onClose: () => void;
   onLogout: () => void;
 };
 
-export function HomeDialog({ dialog, completedIds, onComplete, ...props }: Props) {
-  if (dialog === "care") {
-    return (
-      <AppModal visible onClose={props.onClose} animationType="none" keyboardAware={false} title="Today's care">
-        <CareTaskList completedIds={completedIds} onComplete={onComplete} />
-      </AppModal>
-    );
-  }
-
-  return <HomeUtilityDialog dialog={dialog} {...props} />;
-}
-
-type UtilityDialogProps = Pick<Props, "user" | "onClose" | "onLogout"> & { dialog: HomeUtilityDialogId };
-
-export function HomeUtilityDialog({ dialog, user, onClose, onLogout }: UtilityDialogProps) {
+export function HomeUtilityDialog({ dialog, user, onClose, onLogout }: Props) {
   const modalProps = { visible: true, onClose, animationType: "none", keyboardAware: false } as const;
 
   if (dialog === "profile") {

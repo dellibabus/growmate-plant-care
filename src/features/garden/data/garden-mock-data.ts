@@ -9,21 +9,21 @@ const previewBotanicalNames: Readonly<Record<string, string | undefined>> = {
 
 const indoorPreview: CollectionPlant[] = gardenPreview.flatMap((plant) => {
   const botanicalName = previewBotanicalNames[plant.id];
-  return botanicalName ? [{ ...plant, botanicalName, category: "Indoor" }] : [];
+  return botanicalName ? [{ ...plant, botanicalName, category: "Indoor", location: "Indoor" }] : [];
 });
 
 export const mockGardenPlants: readonly CollectionPlant[] = [
   ...indoorPreview,
   {
-    id: "peace-lily", name: "Peace Lily", botanicalName: "Spathiphyllum wallisii", category: "Indoor",
+    id: "peace-lily", name: "Peace Lily", botanicalName: "Spathiphyllum wallisii", category: "Indoor", location: "Indoor",
     image: require("../../../../assets/garden/peace-lily.jpg"), health: "attention", nextCare: "Water today",
   },
   {
-    id: "english-lavender", name: "English Lavender", botanicalName: "Lavandula angustifolia", category: "Outdoor",
+    id: "english-lavender", name: "English Lavender", botanicalName: "Lavandula angustifolia", category: "Outdoor", location: "Outdoor",
     image: require("../../../../assets/garden/english-lavender.jpg"), health: "healthy", nextCare: "Check soil tomorrow",
   },
   {
-    id: "french-marigold", name: "French Marigold", botanicalName: "Tagetes patula", category: "Outdoor",
+    id: "french-marigold", name: "French Marigold", botanicalName: "Tagetes patula", category: "Outdoor", location: "Outdoor",
     image: require("../../../../assets/garden/french-marigold.jpg"), health: "attention", nextCare: "Check for spent blooms",
   },
   {

@@ -1,7 +1,8 @@
-import { useId, type PropsWithChildren } from "react";
+import { useId, type PropsWithChildren, type ReactNode } from "react";
 import X from "lucide-react-native/icons/x";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, type ModalProps, type StyleProp, type ViewStyle } from "react-native";
 import { ScreenFrame } from "@/components/layout/screen-frame";
+import type { SpacingSize } from "@/components/types";
 import { layout, spacing } from "@/theme/spacing";
 import { ThemeScope, useResolvedTheme } from "@/theme/theme-provider";
 import { AppCard } from "../AppCard";
@@ -20,13 +21,16 @@ export type OverlayProps = PropsWithChildren<{
   keyboardVerticalOffset?: number;
   animationType?: ModalProps["animationType"];
   onShow?: ModalProps["onShow"];
+  onDismiss?: ModalProps["onDismiss"];
+  padding?: SpacingSize;
+  footer?: ReactNode;
   style?: StyleProp<ViewStyle>;
 } & ({ title: string; accessibilityLabel?: string } | { title?: undefined; accessibilityLabel: string })>;
 
 export function Overlay({
   placement, visible, onClose, title, description, accessibilityLabel, closeLabel = "Close",
   closeOnBackdrop = true, showCloseButton = true, keyboardAware = true, keyboardVerticalOffset = 0,
-  animationType, onShow, style, children,
+  animationType, onShow, onDismiss, padding = layout.screenPaddingHorizontal, footer, style, children,
 }: OverlayProps & { placement: "center" | "bottom" }) {
   const { colors } = useResolvedTheme();
   const titleId = useId();
@@ -37,7 +41,7 @@ export function Overlay({
     <AppCard
       border="none"
       radius="container"
-      padding={layout.screenPaddingHorizontal}
+      padding={padding}
       gap={12}
       accessibilityViewIsModal
       onAccessibilityEscape={onClose}
@@ -55,6 +59,7 @@ export function Overlay({
         {description && <AppText color="textSecondary">{description}</AppText>}
         {children}
       </ScrollView>
+      {footer}
     </AppCard>
   );
 
@@ -65,6 +70,7 @@ export function Overlay({
       animationType={animationType ?? (sheet ? "slide" : "fade")}
       onRequestClose={onClose}
       onShow={onShow}
+      onDismiss={onDismiss}
       accessibilityLabel={accessibilityLabel ?? title}
       aria-labelledby={title && !accessibilityLabel ? titleId : undefined}
       statusBarTranslucent

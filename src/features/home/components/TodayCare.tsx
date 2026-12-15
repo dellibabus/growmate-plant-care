@@ -1,54 +1,44 @@
 import { Check, CircleCheck, Sprout } from "lucide-react-native";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { AppCard, AppEmptyState, AppIconButton, AppText } from "@/components";
+import { PlantPhoto } from "@/features/garden/components/GardenPlantCards";
+import { careStatusLabels, type CareScheduleTask } from "@/features/garden/data/care-schedule";
 import { HomeSection } from "@/features/home/components/HomeSection";
-import { todayTasks, type CareTask } from "@/features/home/data/home-mock-data";
 import { radii } from "@/theme/radius";
 import { layout, spacing } from "@/theme/spacing";
 import { useResolvedTheme } from "@/theme/theme-provider";
 
-type TaskState = { completedIds: ReadonlySet<string>; onComplete: (id: string) => void };
+type TaskState = { tasks: readonly CareScheduleTask[]; onComplete: (task: CareScheduleTask) => void };
 
-export function TodayCare({ completedIds, onComplete, onViewAll }: TaskState & { onViewAll: () => void }) {
+export function TodayCare({ tasks, onComplete, onViewAll }: TaskState & { onViewAll: () => void }) {
   return (
     <HomeSection title="Today's care" onViewAll={onViewAll}>
-      {completedIds.size === todayTasks.length ? (
+      {tasks.every((task) => task.status === "completed") ? (
         <AppCard padding={24} style={styles.empty} accessibilityLiveRegion="polite">
           <AppEmptyState icon={Sprout} title="All caught up" message="Your plants are cared for today. Enjoy a little time in your garden." />
         </AppCard>
-      ) : <CareTaskList completedIds={completedIds} onComplete={onComplete} />}
+      ) : (
+        <View style={styles.list}>
+          {tasks.map((task) => <CareTaskRow key={task.id} task={task} onComplete={onComplete} />)}
+        </View>
+      )}
     </HomeSection>
   );
 }
 
-export function CareTaskList({ completedIds, onComplete }: TaskState) {
-  return (
-    <View style={styles.list}>
-      {todayTasks.map((task) => (
-        <CareTaskRow
-          key={task.id}
-          task={task}
-          completed={completedIds.has(task.id)}
-          onComplete={onComplete}
-        />
-      ))}
-    </View>
-  );
-}
-
-function CareTaskRow({ task, completed, onComplete }: { task: CareTask; completed: boolean; onComplete: TaskState["onComplete"] }) {
+function CareTaskRow({ task, onComplete }: { task: CareScheduleTask; onComplete: TaskState["onComplete"] }) {
   const { colors } = useResolvedTheme();
-  const status = completed ? "Completed" : task.due;
-  const tone = completed ? "successText" : task.due === "Overdue" ? "warningText" : "textSecondary";
+  const completed = task.status === "completed";
+  const tone = completed ? "successText" : task.status === "overdue" ? "warningText" : "textSecondary";
 
   return (
     <AppCard padding={12} gap={12} radius="large" elevation="subtle" style={styles.row}>
-      <Image source={task.plant.image} style={[styles.photo, { backgroundColor: colors.border }]} resizeMode="cover" aria-hidden />
+      <PlantPhoto key={task.plant.photoUri} image={task.plant.image} photoUri={task.plant.photoUri} style={styles.photo} />
       <View style={styles.copy} accessibilityLiveRegion="polite">
         <AppText variant="bodySmall" weight={700}>{task.plant.name}</AppText>
-        <AppText variant="caption" color="textSecondary">{task.care}</AppText>
-        <AppText variant="caption" weight={600} color={tone}>{status}</AppText>
+        <AppText variant="caption" color="textSecondary">{task.label}</AppText>
+        <AppText variant="caption" weight={600} color={tone}>{careStatusLabels[task.status]}</AppText>
       </View>
       {completed ? (
         <View style={[styles.done, { backgroundColor: `${colors.success}1A` }]} aria-hidden>
@@ -60,9 +50,9 @@ function CareTaskRow({ task, completed, onComplete }: { task: CareTask; complete
           size="small"
           variant="secondary"
           icon={Check}
-          accessibilityLabel={`Mark as done: ${task.plant.name} ${task.care.toLowerCase()}`}
+          accessibilityLabel={`Mark as done: ${task.plant.name} ${task.label.toLowerCase()}`}
           accessibilityHint="Completes this care task for today"
-          onPress={() => onComplete(task.id)}
+          onPress={() => onComplete(task)}
           style={[styles.done, { backgroundColor: colors.background }]}
         />
       )}

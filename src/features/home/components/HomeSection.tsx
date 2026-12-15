@@ -24,7 +24,7 @@ export function HomeSection({ title, onViewAll, children }: Props) {
             renderContent={(tone, color, size) => (
               <>
                 <AppText variant="button" color={tone} numberOfLines={1}>View all</AppText>
-                <ChevronRight size={size} color={color} aria-hidden />
+                {/* <ChevronRight size={size} color={color} aria-hidden /> */}
               </>
             )}
           />
