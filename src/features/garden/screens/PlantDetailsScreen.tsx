@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppBadge, AppBottomSheet, AppButton, AppCard, AppDivider, AppHeader, AppIconButton, AppModal, AppScreen, AppText } from "@/components";
+import { AppBadge, AppBottomSheet, AppButton, AppCard, AppDivider, AppHeader, AppIconButton, AppScreen, AppText } from "@/components";
 import type { AppIcon } from "@/components/types";
+import { findLibraryPlantForGardenPlant } from "@/features/explore/data/plant-library";
 import { careLabels, currentCareTask, formatLocalDate, wateringReminder } from "@/features/garden/data/plant-care";
 import type { CollectionPlant } from "@/features/garden/types";
 import { overviewImage } from "@/features/home/data/home-mock-data";
@@ -14,7 +15,7 @@ import { radii } from "@/theme/radius";
 import { layout, spacing } from "@/theme/spacing";
 import { useResolvedTheme } from "@/theme/theme-provider";
 
-type Dialog = "menu" | "delete" | "Care History" | "Growth Journal";
+type Dialog = "menu" | "delete";
 
 function PlantImage({ plant }: { plant: CollectionPlant }) {
   const { colors } = useResolvedTheme();
@@ -65,6 +66,8 @@ export function PlantDetailsScreen({ userId, plant }: { userId: string; plant: C
   const HealthIcon = healthy ? Leaf : CircleAlert;
   const task = currentCareTask(plant);
   const reminder = wateringReminder(plant);
+  const libraryPlant = findLibraryPlantForGardenPlant(plant);
+  const journalCount = plant.journal?.length ?? 0;
   const confirmingDelete = dialog === "delete";
   const back = () => router.dismissTo("/garden");
   const edit = () => {
@@ -165,10 +168,16 @@ export function PlantDetailsScreen({ userId, plant }: { userId: string; plant: C
       </AppCard>
 
       <AppCard padding={12} gap={4}>
+        {libraryPlant && (
+          <AppButton useNativePressableStyle fullWidth variant="ghost" label="Care Guide" leadingIcon={Leaf} trailingIcon={ChevronRight}
+            onPress={() => router.push({ pathname: "/explore/[slug]/care-guide", params: { slug: libraryPlant.slug } })} style={styles.link} />
+        )}
         <AppButton useNativePressableStyle fullWidth variant="ghost" label="Care History" leadingIcon={BookOpen} trailingIcon={ChevronRight}
-          onPress={() => setDialog("Care History")} style={styles.link} />
-        <AppButton useNativePressableStyle fullWidth variant="ghost" label="Growth Journal" leadingIcon={NotebookPen} trailingIcon={ChevronRight}
-          onPress={() => setDialog("Growth Journal")} style={styles.link} />
+          onPress={() => router.push({ pathname: "/plant/[id]/history", params: { id: plant.id } })} style={styles.link} />
+        <AppButton useNativePressableStyle fullWidth variant="ghost"
+          label={journalCount > 0 ? `Growth Journal (${journalCount})` : "Growth Journal"}
+          leadingIcon={NotebookPen} trailingIcon={ChevronRight}
+          onPress={() => router.push({ pathname: "/plant/[id]/journal", params: { id: plant.id } })} style={styles.link} />
         <AppButton useNativePressableStyle fullWidth variant="ghost" label="Edit Plant" leadingIcon={Pencil} trailingIcon={ChevronRight}
           onPress={edit} style={styles.link} />
       </AppCard>
@@ -191,11 +200,6 @@ export function PlantDetailsScreen({ userId, plant }: { userId: string; plant: C
           </>
         )}
       </AppBottomSheet>
-
-      {(dialog === "Care History" || dialog === "Growth Journal") && (
-        <AppModal visible title={dialog} description={`${dialog} will be available in a future update.`}
-          onClose={closeDialog} animationType="none" keyboardAware={false} />
-      )}
     </AppScreen>
   );
 }

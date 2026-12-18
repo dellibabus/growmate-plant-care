@@ -230,16 +230,51 @@ export function RegisterScreen() {
               </View>
               <AppText variant="bodySmall" color="textSecondary" style={styles.termsLabel}>
                 I agree to the{" "}
-                <AppText variant="bodySmall" weight={600} color="primary">
+                <AppText
+                  variant="bodySmall"
+                  weight={600}
+                  color="primary"
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    router.push("/legal/terms");
+                  }}
+                >
                   Terms of Service
                 </AppText>{" "}
                 and{" "}
-                <AppText variant="bodySmall" weight={600} color="primary">
+                <AppText
+                  variant="bodySmall"
+                  weight={600}
+                  color="primary"
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    router.push("/legal/privacy");
+                  }}
+                >
                   Privacy Policy
                 </AppText>
                 .
               </AppText>
             </Pressable>
+
+            <View style={styles.legalLinksRow}>
+              <AppButton
+                useNativePressableStyle
+                size="small"
+                variant="ghost"
+                label="Terms of Service"
+                accessibilityHint="Opens Terms of Service"
+                onPress={() => router.push("/legal/terms")}
+              />
+              <AppButton
+                useNativePressableStyle
+                size="small"
+                variant="ghost"
+                label="Privacy Policy"
+                accessibilityHint="Opens Privacy Policy"
+                onPress={() => router.push("/legal/privacy")}
+              />
+            </View>
 
             {termsError && (
               <AppText variant="bodySmall" color="errorText" accessibilityRole="alert">
@@ -324,6 +359,13 @@ const styles = StyleSheet.create({
   termsLabel: {
     flex: 1,
     flexShrink: 1,
+  },
+  legalLinksRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing[8],
+    paddingLeft: spacing[32],
   },
   footerRow: {
     flexDirection: "row",

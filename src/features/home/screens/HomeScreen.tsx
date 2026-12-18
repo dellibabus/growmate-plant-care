@@ -14,7 +14,9 @@ import { HomeUtilityDialog, type HomeUtilityDialogId } from "@/features/home/com
 import { HomeHeader } from "@/features/home/components/HomeHeader";
 import { TodayCare } from "@/features/home/components/TodayCare";
 import { gardenPreview } from "@/features/home/data/home-mock-data";
+import { buildNotifications } from "@/features/notifications/notifications-data";
 import { completeGardenCare } from "@/store/garden";
+import { usePreferences } from "@/store/preferences";
 import { layout, spacing } from "@/theme/spacing";
 import { useResolvedTheme } from "@/theme/theme-provider";
 
@@ -25,7 +27,9 @@ export function HomeScreen({ user }: { user: AuthUser }) {
   const { plants, today } = useGardenCollection(user.id);
   const [careError, setCareError] = useState(false);
   const [dialog, setDialog] = useState<HomeUtilityDialogId | null>(null);
-  const [unread, setUnread] = useState(true);
+  const preferences = usePreferences((s) => s.notifications);
+  const inbox = usePreferences((s) => s.notificationInbox[user.id]);
+  const hasUnread = buildNotifications({ plants, today, preferences, inbox }).some((item) => !item.read);
   const firstName = user.name.trim().split(/\s+/)[0] || "gardener";
   const healthy = plants.filter((plant) => plant.health === "healthy").length;
   const byId = new Map(plants.map((plant) => [plant.id, plant]));
@@ -46,6 +50,12 @@ export function HomeScreen({ user }: { user: AuthUser }) {
       scroll.current?.scrollTo({ y: 0, animated: false });
     } else if (destination === "garden") {
       router.navigate("/garden");
+    } else if (destination === "scan") {
+      router.navigate("/scan");
+    } else if (destination === "explore") {
+      router.navigate("/explore");
+    } else if (destination === "profile") {
+      router.navigate("/profile");
     } else {
       setDialog(destination);
     }
@@ -69,14 +79,11 @@ export function HomeScreen({ user }: { user: AuthUser }) {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.content}>
-            <HomeHeader name={firstName} unread={unread} onNotifications={() => {
-              setUnread(false);
-              setDialog("notifications");
-            }} />
+            <HomeHeader name={firstName} unread={hasUnread} onNotifications={() => router.push("/notifications")} />
             <GardenOverview total={plants.length} healthy={healthy} />
             <TodayCare tasks={tasks} onComplete={completeTask} onViewAll={() => router.push("/care-schedule")} />
             {careError && <AppText variant="bodySmall" color="errorText" accessibilityRole="alert">Couldn’t record care. Please try again.</AppText>}
-            <QuickActions onAction={setDialog} />
+            <QuickActions onAction={selectDestination} />
             <GardenPreview plants={preview} onViewAll={() => selectDestination("garden")} />
             <GardeningTip />
           </View>

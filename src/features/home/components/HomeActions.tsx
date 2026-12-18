@@ -55,7 +55,7 @@ export function QuickActions({ onAction }: { onAction: (destination: FutureDesti
 }
 
 type TabBarProps = {
-  activeTab?: "home" | "garden";
+  activeTab?: "home" | "garden" | "scan" | "explore" | "profile";
   onSelect: (destination: HomeDestination) => void;
 };
 

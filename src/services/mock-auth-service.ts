@@ -235,6 +235,46 @@ export const mockAuthService = {
     }
   },
 
+  async updateProfile(userId: string, { name }: { name: string }): Promise<AuthResult<AuthUser>> {
+    const nameError = validateNameField(name);
+    if (nameError) return { ok: false, error: nameError };
+
+    const trimmedName = name.trim();
+    return withStorage(async (state) => {
+      const existing = state.accounts.find((account) => account.id === userId);
+      if (!existing) {
+        return { ok: false, error: "Account not found. Please sign in again." };
+      }
+      const updated: MockAccountRecord = { ...existing, name: trimmedName };
+      const accounts = state.accounts.map((account) => (account.id === userId ? updated : account));
+      await writeMockAuth({ ...state, accounts });
+      return { ok: true, data: toPublicUser(updated) };
+    });
+  },
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<AuthResult<void>> {
+    if (!currentPassword) return { ok: false, error: "Current password is required." };
+    const passwordError = validatePasswordField(newPassword);
+    if (passwordError) return { ok: false, error: passwordError };
+    if (currentPassword === newPassword) {
+      return { ok: false, error: "New password must be different from your current password." };
+    }
+
+    return withStorage(async (state) => {
+      const existing = state.accounts.find((account) => account.id === userId);
+      if (!existing) {
+        return { ok: false, error: "Account not found. Please sign in again." };
+      }
+      if (!(await matchesPassword(currentPassword, existing))) {
+        return { ok: false, error: "Current password is incorrect." };
+      }
+      const verifier = await createPasswordVerifier(newPassword);
+      const accounts = state.accounts.map((account) => (account.id === userId ? { ...account, verifier } : account));
+      await writeMockAuth({ ...state, accounts });
+      return { ok: true, data: undefined };
+    });
+  },
+
   logout(): Promise<AuthResult<void>> {
     return withStorage(async (state) => {
       await writeMockAuth({ ...state, sessionUserId: null });

@@ -26,6 +26,8 @@ type AuthState = {
   resendOtp: (purpose: OtpPurpose) => AuthResult<void>;
   clearPendingRegistration: () => void;
   clearPendingPasswordReset: () => void;
+  updateProfile: (name: string) => Promise<AuthResult<AuthUser>>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<AuthResult<void>>;
   logout: () => Promise<AuthResult<void>>;
 };
 
@@ -164,6 +166,32 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   clearPendingPasswordReset: () => {
     set({ pendingPasswordReset: null, passwordResetCompleted: false });
+  },
+
+  updateProfile: async (name) => {
+    const userId = get().currentUser?.id;
+    if (!userId) {
+      return { ok: false, error: "No active session found. Please sign in again." };
+    }
+    set({ isLoading: true });
+    const result = await mockAuthService.updateProfile(userId, { name });
+    if (result.ok) {
+      set({ isLoading: false, currentUser: result.data });
+    } else {
+      set({ isLoading: false });
+    }
+    return result;
+  },
+
+  changePassword: async (currentPassword, newPassword) => {
+    const userId = get().currentUser?.id;
+    if (!userId) {
+      return { ok: false, error: "No active session found. Please sign in again." };
+    }
+    set({ isLoading: true });
+    const result = await mockAuthService.changePassword(userId, currentPassword, newPassword);
+    set({ isLoading: false });
+    return result;
   },
 
   logout: async () => {

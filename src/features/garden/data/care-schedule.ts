@@ -1,5 +1,5 @@
 import { scheduledCareTask } from "@/features/garden/data/plant-care";
-import type { CareKind, CollectionPlant } from "@/features/garden/types";
+import type { CareKind, CollectionPlant, CompletedCare } from "@/features/garden/types";
 
 export type CareStatus = "overdue" | "today" | "upcoming" | "completed";
 export type CareScheduleTask = {
@@ -15,19 +15,23 @@ export type CareScheduleTask = {
 
 export const careTypeLabels: Record<CareKind, string> = { water: "Watering", soil: "Soil checks", general: "Other care" };
 export const careStatusLabels: Record<CareStatus, string> = { overdue: "Overdue", today: "Due today", upcoming: "Upcoming", completed: "Completed" };
-const taskLabels: Record<CareKind, string> = { water: "Watering", soil: "Soil check", general: "Care check" };
+export const careTaskLabels: Record<CareKind, string> = { water: "Watering", soil: "Soil check", general: "Care check" };
+
+export function plantCompletedCare(plant: CollectionPlant): CompletedCare[] {
+  return plant.care ? [plant.care, ...(plant.care.history ?? [])] : [];
+}
 
 export function careScheduleTasks(plants: readonly CollectionPlant[], today: string): CareScheduleTask[] {
   return plants.flatMap((plant) => {
     const next = scheduledCareTask(plant);
     const active: CareScheduleTask[] = next ? [{
-      id: `${plant.id}:${next.key}`, plant, kind: next.kind, label: next.label ?? taskLabels[next.kind], dueDate: next.dueDate,
+      id: `${plant.id}:${next.key}`, plant, kind: next.kind, label: next.label ?? careTaskLabels[next.kind], dueDate: next.dueDate,
       taskKey: next.key,
       status: next.overdue || (next.dueDate && next.dueDate < today) ? "overdue" : next.dueDate === today ? "today" : "upcoming",
     }] : [];
-    const history = plant.care ? [plant.care, ...(plant.care.history ?? [])] : [];
+    const history = plantCompletedCare(plant);
     return active.concat(history.map((entry, index) => ({
-      id: `${plant.id}:done:${entry.date}:${index}`, plant, kind: entry.kind, label: entry.label ?? taskLabels[entry.kind],
+      id: `${plant.id}:done:${entry.date}:${index}`, plant, kind: entry.kind, label: entry.label ?? careTaskLabels[entry.kind],
       dueDate: entry.dueDate, completedOn: entry.date, status: "completed",
     })));
   });

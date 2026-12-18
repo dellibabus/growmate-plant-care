@@ -3,13 +3,26 @@ import { randomUUID } from "expo-crypto";
 import { z } from "zod";
 import { create } from "zustand";
 
+import { getLibraryPlantBySlug } from "@/features/explore/data/plant-library";
 import { mockGardenPlants } from "@/features/garden/data/garden-mock-data";
 import { currentCareTask, initialCare, localDateValue, nextCareLabel, nextScheduledCare } from "@/features/garden/data/plant-care";
 import { removePlantPhoto, savePlantPhoto } from "@/features/garden/data/plant-photo";
-import { careKinds, plantCategories, plantLocations, sunlightPreferences, wateringFrequencies, type CollectionPlant, type NewPlant, type PlantDetails } from "@/features/garden/types";
+import {
+  careKinds,
+  plantCategories,
+  plantLocations,
+  sunlightPreferences,
+  wateringFrequencies,
+  type CollectionPlant,
+  type JournalEntry,
+  type NewJournalEntry,
+  type NewPlant,
+  type PlantDetails,
+} from "@/features/garden/types";
 
 const plantDetailsSchema = z.object({
   name: z.string(), botanicalName: z.string().optional(), photoUri: z.string().optional(),
+  librarySlug: z.string().optional(),
   category: z.enum(plantCategories), location: z.enum(plantLocations).optional(),
   watering: z.enum(wateringFrequencies).optional(), sunlight: z.enum(sunlightPreferences).optional(),
   dateAdded: z.iso.date().optional(),
@@ -29,17 +42,29 @@ const careSchema = completedCareSchema.extend({
   history: z.array(completedCareSchema).optional(),
 });
 
+const journalEntrySchema = z.object({
+  id: z.string().min(1),
+  plantId: z.string().min(1),
+  title: z.string().min(1),
+  note: z.string().min(1),
+  photoUri: z.string().optional(),
+  date: z.iso.date(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
 const gardenSchema = z.object({
   additions: z.array(addedPlantSchema), seedEdits: z.record(z.string(), plantDetailsSchema),
   deletedSeedIds: z.array(z.string()), care: z.record(z.string(), careSchema),
   seedCareDate: z.iso.date().optional(),
+  journal: z.record(z.string(), z.array(journalEntrySchema)).optional(),
 });
 
 type GardenData = z.infer<typeof gardenSchema>;
 type GardenState = { gardens: Partial<Record<string, GardenData>> };
-type GardenChange = { next: GardenData; rollback?: () => void; removePhotoUri?: string };
+type GardenChange = { next: GardenData; rollback?: () => void; removePhotoUris?: readonly (string | undefined)[] };
 
-const emptyGarden: GardenData = { additions: [], seedEdits: {}, deletedSeedIds: [], care: {} };
+const emptyGarden: GardenData = { additions: [], seedEdits: {}, deletedSeedIds: [], care: {}, journal: {} };
 export const useGardenStore = create<GardenState>()(() => ({ gardens: {} }));
 
 const pendingReads = new Map<string, Promise<GardenData>>();
@@ -51,6 +76,13 @@ function storageKey(userId: string) {
 
 function publish(userId: string, data: GardenData) {
   useGardenStore.setState(({ gardens }) => ({ gardens: { ...gardens, [userId]: data } }));
+}
+
+function sortJournalEntries(entries: readonly JournalEntry[] = []): JournalEntry[] {
+  return [...entries].sort((a, b) => {
+    const dateCompare = b.date.localeCompare(a.date);
+    return dateCompare !== 0 ? dateCompare : b.createdAt - a.createdAt;
+  });
 }
 
 export function loadGarden(userId: string): Promise<GardenData> {
@@ -82,8 +114,12 @@ export function gardenPlants(garden = emptyGarden, today = localDateValue()): Co
   }));
   const seedDate = garden.seedCareDate ?? today;
   return [...garden.additions, ...seeds].map((plant) => {
+    const libraryImage = plant.librarySlug ? getLibraryPlantBySlug(plant.librarySlug)?.image : undefined;
     const detail = {
-      ...plant, care: garden.care[plant.id],
+      ...plant,
+      image: ("image" in plant ? plant.image : undefined) ?? libraryImage,
+      care: garden.care[plant.id],
+      journal: sortJournalEntries(garden.journal?.[plant.id]),
       careStart: { date: plant.dateAdded ?? seedDate, label: plant.nextCare },
     };
     return { ...detail, health: detail.care ? "healthy" : detail.health, nextCare: nextCareLabel(detail, today) };
@@ -101,7 +137,9 @@ function updateGarden(userId: string, change: (current: GardenData) => GardenCha
       throw error;
     }
     publish(userId, result.next);
-    if (result.removePhotoUri) removePlantPhoto(result.removePhotoUri);
+    for (const uri of result.removePhotoUris ?? []) {
+      if (uri) removePlantPhoto(uri);
+    }
     return true;
   });
   // Serialize read-modify-write operations and allow retries after a failed write.
@@ -135,7 +173,7 @@ export function editGardenPlant(userId: string, id: string, details: PlantDetail
       const schedule = nextScheduledCare({ ...plant, ...edited }, "water", plant.care.date);
       next.care = { ...current.care, [id]: { ...plant.care, next: schedule } };
     }
-    return { next, rollback: photo?.rollback, removePhotoUri: changedPhoto ? plant.photoUri : undefined };
+    return { next, rollback: photo?.rollback, removePhotoUris: changedPhoto ? [plant.photoUri] : undefined };
   });
 }
 
@@ -148,9 +186,15 @@ export function deleteGardenPlant(userId: string, id: string) {
     const deletedSeedIds = additions.length === current.additions.length ? [...current.deletedSeedIds, id] : current.deletedSeedIds;
     const seedEdits = { ...current.seedEdits };
     const care = { ...current.care };
+    const journal = { ...(current.journal ?? {}) };
+    const journalPhotoUris = (journal[id] ?? []).map((entry) => entry.photoUri);
     delete seedEdits[id];
     delete care[id];
-    return { next: { ...current, additions, deletedSeedIds, seedEdits, care }, removePhotoUri: plant.photoUri };
+    delete journal[id];
+    return {
+      next: { ...current, additions, deletedSeedIds, seedEdits, care, journal },
+      removePhotoUris: [plant.photoUri, ...journalPhotoUris],
+    };
   });
 }
 
@@ -168,5 +212,86 @@ export function completeGardenCare(userId: string, id: string, taskKey: string) 
     ] : undefined;
     const entry = { kind: task.kind, date, dueDate: task.dueDate, label: task.label, history, next: nextScheduledCare(plant, task.kind, date) };
     return { next: { ...current, care: { ...current.care, [id]: entry } } };
+  });
+}
+
+export function addPlantJournalEntry(userId: string, plantId: string, input: NewJournalEntry) {
+  const title = input.title.trim();
+  const note = input.note.trim();
+  if (!title || !note) return Promise.resolve(false);
+
+  return updateGarden(userId, async (current) => {
+    const plant = gardenPlants(current).find((item) => item.id === plantId);
+    if (!plant) return undefined;
+
+    const id = randomUUID();
+    const photo = input.photoUri ? await savePlantPhoto(input.photoUri, randomUUID()) : undefined;
+    const now = Date.now();
+    const entry: JournalEntry = {
+      id,
+      plantId,
+      title,
+      note,
+      photoUri: photo?.uri,
+      date: input.date,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const existing = current.journal?.[plantId] ?? [];
+    const journal = {
+      ...(current.journal ?? {}),
+      [plantId]: sortJournalEntries([entry, ...existing]),
+    };
+    return { next: { ...current, journal }, rollback: photo?.rollback };
+  });
+}
+
+export function editPlantJournalEntry(userId: string, plantId: string, entryId: string, input: NewJournalEntry) {
+  const title = input.title.trim();
+  const note = input.note.trim();
+  if (!title || !note) return Promise.resolve(false);
+
+  return updateGarden(userId, async (current) => {
+    const existingEntries = current.journal?.[plantId];
+    const target = existingEntries?.find((item) => item.id === entryId);
+    if (!existingEntries || !target) return undefined;
+
+    const changedPhoto = input.photoUri !== target.photoUri;
+    const photo = changedPhoto && input.photoUri ? await savePlantPhoto(input.photoUri, randomUUID()) : undefined;
+    const updated: JournalEntry = {
+      ...target,
+      title,
+      note,
+      photoUri: changedPhoto ? photo?.uri : target.photoUri,
+      date: input.date,
+      updatedAt: Date.now(),
+    };
+    const journal = {
+      ...(current.journal ?? {}),
+      [plantId]: sortJournalEntries(existingEntries.map((item) => (item.id === entryId ? updated : item))),
+    };
+    return {
+      next: { ...current, journal },
+      rollback: photo?.rollback,
+      removePhotoUris: changedPhoto ? [target.photoUri] : undefined,
+    };
+  });
+}
+
+export function deletePlantJournalEntry(userId: string, plantId: string, entryId: string) {
+  return updateGarden(userId, (current) => {
+    const existingEntries = current.journal?.[plantId];
+    const target = existingEntries?.find((item) => item.id === entryId);
+    if (!existingEntries || !target) return undefined;
+
+    const remaining = existingEntries.filter((item) => item.id !== entryId);
+    const journal = { ...(current.journal ?? {}) };
+    if (remaining.length > 0) journal[plantId] = remaining;
+    else delete journal[plantId];
+
+    return {
+      next: { ...current, journal },
+      removePhotoUris: [target.photoUri],
+    };
   });
 }

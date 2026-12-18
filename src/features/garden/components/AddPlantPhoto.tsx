@@ -89,16 +89,29 @@ export function AddPlantPhoto({ uri, disabled, onChange, onBusyChange }: Props) 
 
   async function launchPicker(source: Source) {
     try {
-      if (source === "camera" && Platform.OS !== "web") {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted) {
-          setError({
-            message: permission.canAskAgain
-              ? "Camera access was denied. Try again or choose a photo from your gallery."
-              : "Camera access is off. Allow it in settings or choose a photo from your gallery.",
-            showSettings: !permission.canAskAgain,
-          });
-          return;
+      if (Platform.OS !== "web") {
+        if (source === "camera") {
+          const permission = await ImagePicker.requestCameraPermissionsAsync();
+          if (!permission.granted) {
+            setError({
+              message: permission.canAskAgain
+                ? "Camera access was denied. Try again or choose a photo from your gallery."
+                : "Camera access is off. Allow it in settings or choose a photo from your gallery.",
+              showSettings: !permission.canAskAgain,
+            });
+            return;
+          }
+        } else {
+          const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (!permission.granted) {
+            setError({
+              message: permission.canAskAgain
+                ? "Photo library access was denied. Try again or take a photo with the camera."
+                : "Photo library access is off. Allow it in settings or take a photo with the camera.",
+              showSettings: !permission.canAskAgain,
+            });
+            return;
+          }
         }
       }
 

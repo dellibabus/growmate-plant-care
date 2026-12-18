@@ -5,9 +5,28 @@ export type PlantCategory = (typeof plantCategories)[number];
 export type GardenFilter = "All" | PlantCategory;
 export type GardenView = "grid" | "list";
 
+export type JournalEntry = {
+  id: string;
+  plantId: string;
+  title: string;
+  note: string;
+  photoUri?: string;
+  date: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type NewJournalEntry = {
+  title: string;
+  note: string;
+  photoUri?: string;
+  date: string;
+};
+
 export type CollectionPlant = Omit<GardenPlant, "image"> & {
   image?: GardenPlant["image"];
   photoUri?: string;
+  librarySlug?: string;
   botanicalName?: string;
   category: PlantCategory;
   location?: (typeof plantLocations)[number];
@@ -16,6 +35,7 @@ export type CollectionPlant = Omit<GardenPlant, "image"> & {
   dateAdded?: string;
   careStart?: { date: string; label: string };
   care?: CareCompletion;
+  journal?: readonly JournalEntry[];
 };
 
 export const plantLocations = ["Indoor", "Outdoor"] as const;
@@ -26,5 +46,5 @@ export const careKinds = ["water", "soil", "general"] as const;
 export type CareKind = (typeof careKinds)[number];
 export type CompletedCare = { kind: CareKind; date: string; dueDate?: string; label?: string };
 export type CareCompletion = CompletedCare & { next?: { kind: CareKind; date: string }; history?: CompletedCare[] };
-export type PlantDetails = Pick<CollectionPlant, "name" | "botanicalName" | "category" | "photoUri" | "location" | "watering" | "sunlight" | "dateAdded">;
+export type PlantDetails = Pick<CollectionPlant, "name" | "botanicalName" | "category" | "photoUri" | "librarySlug" | "location" | "watering" | "sunlight" | "dateAdded">;
 export type NewPlant = PlantDetails & Required<Pick<PlantDetails, "location" | "watering" | "sunlight" | "dateAdded">>;

@@ -14,14 +14,13 @@ import { PlantGridCard, PlantListItem } from "@/features/garden/components/Garde
 import { GardenSummary } from "@/features/garden/components/GardenSummary";
 import type { CollectionPlant, GardenFilter, GardenView } from "@/features/garden/types";
 import { HomeTabBar, type HomeDestination } from "@/features/home/components/HomeActions";
-import { HomeUtilityDialog } from "@/features/home/components/HomeDialog";
+import { usePreferences } from "@/store/preferences";
 import { palettes } from "@/theme/colors";
 import { radii } from "@/theme/radius";
 import { layout, spacing } from "@/theme/spacing";
 import { useResolvedTheme } from "@/theme/theme-provider";
 
 type PlantRow = { first: CollectionPlant; second?: CollectionPlant };
-type GardenDialog = "scan" | "explore" | "profile";
 type Props = { user: AuthUser; plants: readonly CollectionPlant[] };
 
 const fabSize = layout.minTouchTarget + spacing[8];
@@ -35,10 +34,10 @@ export function GardenScreen({ user, plants }: Props) {
   const { left, right } = useSafeAreaInsets();
   const list = useRef<FlatList<PlantRow>>(null);
   const previousPlants = useRef(plants);
+  const defaultGardenView = usePreferences((state) => state.defaultGardenView);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<GardenFilter>("All");
-  const [view, setView] = useState<GardenView>("grid");
-  const [dialog, setDialog] = useState<GardenDialog | null>(null);
+  const [view, setView] = useState<GardenView>(defaultGardenView);
   const search = query.trim().toLowerCase();
   const healthy = plants.filter((plant) => plant.health === "healthy").length;
   const safeWidth = width - left - right;
@@ -74,11 +73,6 @@ export function GardenScreen({ user, plants }: Props) {
     return result;
   }, [filtered, view]);
 
-  function openDialog(next: GardenDialog) {
-    Keyboard.dismiss();
-    setDialog(next);
-  }
-
   function openPlant(plant: CollectionPlant) {
     Keyboard.dismiss();
     router.push({ pathname: "/plant/[id]", params: { id: plant.id } });
@@ -92,22 +86,22 @@ export function GardenScreen({ user, plants }: Props) {
       list.current?.scrollToOffset({ offset: 0, animated: false });
     } else if (destination === "add") {
       openAdd();
-    } else {
-      openDialog(destination);
+    } else if (destination === "scan") {
+      Keyboard.dismiss();
+      router.navigate("/scan");
+    } else if (destination === "explore") {
+      Keyboard.dismiss();
+      router.navigate("/explore");
+    } else if (destination === "profile") {
+      Keyboard.dismiss();
+      router.navigate("/profile");
     }
-  }
-
-  function handleLogout() {
-    setDialog(null);
-    if (router.canDismiss()) router.dismissAll();
-    router.replace("/login");
   }
 
   function openAdd() {
     Keyboard.dismiss();
     router.push("/add-plant");
   }
-  const closeDialog = () => setDialog(null);
 
   return (
     <AppScreen safeArea={false} padded={false}>
@@ -166,7 +160,6 @@ export function GardenScreen({ user, plants }: Props) {
       <SafeAreaView edges={["bottom", "left", "right"]} style={{ backgroundColor: colors.surface }}>
         <HomeTabBar activeTab="garden" onSelect={selectDestination} />
       </SafeAreaView>
-      {dialog && <HomeUtilityDialog dialog={dialog} user={user} onClose={closeDialog} onLogout={handleLogout} />}
     </AppScreen>
   );
 }

@@ -74,7 +74,15 @@ function HiddenCalendarHeader() {
   return null;
 }
 
-export function DateAddedField({ value, onChange }: { value?: string; onChange: (date: string) => void }) {
+export function DateAddedField({
+  value,
+  onChange,
+  fieldLabel = "Date added",
+}: {
+  value?: string;
+  onChange: (date: string) => void;
+  fieldLabel?: string;
+}) {
   const { colors, scheme } = useResolvedTheme();
   const { width } = useWindowDimensions();
   const { left, right } = useSafeAreaInsets();
@@ -130,15 +138,15 @@ export function DateAddedField({ value, onChange }: { value?: string; onChange: 
 
   return (
     <View style={styles.field}>
-      <AppText variant="label">Date added</AppText>
+      <AppText variant="label">{fieldLabel}</AppText>
       <AppButton
         useNativePressableStyle fullWidth variant="outline" leadingIcon={CalendarDays}
-        label={label} accessibilityLabel={`Date added, ${label}`} accessibilityHint="Opens the calendar"
+        label={label} accessibilityLabel={`${fieldLabel}, ${label}`} accessibilityHint="Opens the calendar"
         style={styles.dateButton} onPress={open}
       />
       {draft && (
         <AppBottomSheet
-          visible title="Date added" onClose={close} showCloseButton={false} keyboardAware={false}
+          visible title={fieldLabel} onClose={close} showCloseButton={false} keyboardAware={false}
           padding={sheetPadding} style={styles.sheet}
           footer={
             <View style={[styles.actions, { borderColor: colors.border }]}>
